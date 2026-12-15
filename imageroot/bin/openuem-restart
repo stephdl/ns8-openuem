@@ -13,7 +13,7 @@ exec 1>&2
 
 units=(openuem.service postgres-app.service openuem-certs.service ocsp-app.service nats-app.service
     openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service
-    console-app.service)
+    console-app.service openuem-enroll.service)
 # Dex joins the pod only when single sign-on is configured
 if systemctl --user -q is-enabled dex-app.service 2>/dev/null; then
     units+=(dex-app.service)

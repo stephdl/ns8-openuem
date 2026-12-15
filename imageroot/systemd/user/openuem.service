@@ -22,7 +22,7 @@ ExecStartPre=/bin/rm -f %t/openuem.pid %t/openuem.pod-id
 # The host name leads to 127.0.0.2, where Dex answers on 443: the console reaches the issuer
 # without Let's Encrypt. Not 127.0.0.1: podman shares that line with container names and drops it.
 # TCP_PORTS is split here and never stored: the core gives a clone or a restore new ports.
-ExecStartPre=/bin/bash -c 'IFS=, read -r console ocsp dex <<<"$$TCP_PORTS"; \
+ExecStartPre=/bin/bash -c 'IFS=, read -r console ocsp dex _ <<<"$$TCP_PORTS"; \
     exec /usr/bin/podman pod create --infra-conmon-pidfile %t/openuem.pid \
     --pod-id-file %t/openuem.pod-id \
     --name openuem \

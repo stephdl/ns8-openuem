@@ -13,7 +13,7 @@ import openuem_module as om
 # Last step: a refused Let's Encrypt certificate aborts the action, after the services are running
 env = os.environ
 module_id = env["MODULE_ID"]
-console_port, _, dex_port = env["TCP_PORTS"].split(",")
+console_port, _, dex_port, enroll_port = env["TCP_PORTS"].split(",")
 
 # A clone starts with the host of its source. While the source owns that route, keep this one off:
 # the UI shows the missing route and the admin picks a new host.
@@ -26,3 +26,5 @@ agent.set_route({"instance": module_id, "url": f"https://127.0.0.1:{console_port
 # The Dex issuer is https://<host>/dex, Dex expects the prefix
 agent.set_route({"instance": f"{module_id}-dex", "url": f"http://127.0.0.1:{dex_port}", "host": env["TRAEFIK_HOST"],
                  "path": "/dex", "strip_prefix": False, "http2https": True, "lets_encrypt": False})
+agent.set_route({"instance": f"{module_id}-enroll", "url": f"http://127.0.0.1:{enroll_port}", "host": env["TRAEFIK_HOST"],
+                 "path": "/enroll", "strip_prefix": True, "http2https": True, "lets_encrypt": False})

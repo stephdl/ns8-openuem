@@ -110,6 +110,14 @@
               :showCloseButton="false"
               class="wide"
             />
+            <p class="intro">
+              {{
+                $t("agents.token_validity", {
+                  uses: enrollment.max_uses,
+                  date: new Date(enrollment.expires * 1000).toLocaleString(),
+                })
+              }}
+            </p>
             <NsTabs
               :container="false"
               :aria-label="$t('agents.script_tabs')"

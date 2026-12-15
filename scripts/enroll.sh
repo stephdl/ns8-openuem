@@ -1,0 +1,98 @@
+#!/bin/sh
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Install the OpenUEM agent and enroll it into an NS8 OpenUEM instance.
+# Usage, as root: OPENUEM_TOKEN=<token> sh enroll.sh --server <host> [--pin sha256//<spki>]
+# The token comes from the Agents page of the module. It expires after 24 hours.
+
+set -eu
+
+RELEASES=https://github.com/open-uem/openuem-agent/releases/download
+CONF=/etc/openuem-agent
+GROUP=openuem-agent
+
+die() {
+    echo "enroll: $*" >&2
+    exit 1
+}
+
+fetch_bundle() {
+    # A self-signed console certificate is trusted through its pinned key, never skipped blindly
+    if [ -n "$pin" ]; then
+        curl -fsS --insecure --pinnedpubkey "$pin" -o "$1" "https://$server/enroll/$OPENUEM_TOKEN"
+    else
+        curl -fsS -o "$1" "https://$server/enroll/$OPENUEM_TOKEN"
+    fi
+}
+
+install_agent() {
+    [ -d "$CONF" ] && return 0
+    arch=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+    if command -v apt-get >/dev/null; then
+        curl -fsSLo "$tmp/agent.deb" "$RELEASES/v$version/openuem-agent_${version}_$arch.deb"
+        DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/agent.deb"
+    elif command -v dnf >/dev/null; then
+        # The package needs hwinfo, x11vnc and python3-passlib from EPEL on Enterprise Linux
+        # shellcheck disable=SC1091
+        if [ "$(. /etc/os-release; echo "$ID")" != fedora ]; then dnf install -y epel-release; fi
+        dnf install -y "$RELEASES/v$version/openuem-agent_${version}_$arch.rpm"
+    else
+        die "no apt-get or dnf found, install the agent package by hand"
+    fi
+}
+
+set_nats_server() {
+    ini=$CONF/openuem.ini
+    touch "$ini"
+    grep -q '^\[NATS\]' "$ini" || printf '\n[NATS]\n' >> "$ini"
+    if grep -q '^NATSServers' "$ini"; then
+        sed -i "s|^NATSServers.*|NATSServers = $1|" "$ini"
+    else
+        sed -i "s|^\[NATS\]\$|[NATS]\nNATSServers = $1|" "$ini"
+    fi
+}
+
+main() {
+    server='' pin=''
+    while [ $# -gt 0 ]; do
+        case $1 in
+            --server) server=${2:-}; shift 2 ;;
+            --pin) pin=${2:-}; shift 2 ;;
+            *) die "unknown option $1" ;;
+        esac
+    done
+    [ "$(id -u)" -eq 0 ] || die "run as root"
+    [ -n "$server" ] || die "--server is required"
+    [ -n "${OPENUEM_TOKEN:-}" ] || die "OPENUEM_TOKEN is not set"
+
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    fetch_bundle "$tmp/bundle.tgz" || die "the token was refused or $server is not reachable"
+    mkdir "$tmp/bundle"
+    tar -xzf "$tmp/bundle.tgz" -C "$tmp/bundle"
+    version=$(cat "$tmp/bundle/version")
+
+    install_agent
+    # The units run with Group=openuem-agent but the RPM does not create it: systemd then refuses to start
+    getent group "$GROUP" >/dev/null || groupadd -r "$GROUP"
+
+    install -d -m 0700 "$CONF/certificates"
+    for f in ca.cer sftp.cer agent.cer agent.key; do
+        install -m 0600 "$tmp/bundle/$f" "$CONF/certificates/$f"
+    done
+    set_nats_server "$(cat "$tmp/bundle/server")"
+    chgrp -R "$GROUP" "$CONF"
+
+    systemctl enable openuem-agent openuem-agent-updater
+    systemctl restart openuem-agent openuem-agent-updater
+    sleep 3
+    systemctl -q is-active openuem-agent || die "openuem-agent did not start, see: journalctl -u openuem-agent"
+    echo "OpenUEM agent enrolled into $(cat "$tmp/bundle/server")"
+}
+
+# Called last: a truncated download runs nothing
+main "$@"

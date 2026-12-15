@@ -66,7 +66,7 @@ rm -f "${git_ref_file}"
 # The client port is a setting of the module, so no port is taken from the node allocator
 buildah config --entrypoint=/ \
     --label="org.nethserver.authorizations=traefik@node:routeadm node:fwadm cluster:accountconsumer" \
-    --label="org.nethserver.tcp-ports-demand=3" \
+    --label="org.nethserver.tcp-ports-demand=4" \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.images=${openuem_console_image} ${openuem_worker_image} ${openuem_cert_manager_image} ${openuem_ocsp_responder_image} ${postgres_image} ${nats_image} ${dex_image}" \
     "${container}"

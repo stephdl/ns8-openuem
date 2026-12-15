@@ -2,12 +2,14 @@
     "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "get-agent-enrollment output",
     "$id": "http://schema.nethserver.org/openuem/get-agent-enrollment-output.json",
-    "description": "Commands that install an agent and give it the shared agent certificate",
+    "description": "Commands that install an agent. They hold a token the scripts trade for the shared agent certificate",
     "type": "object",
-    "required": ["nats_server", "agent_version", "shell", "powershell"],
+    "required": ["nats_server", "agent_version", "expires", "max_uses", "shell", "powershell"],
     "properties": {
         "nats_server": {"type": "string", "description": "host:port where the agents connect"},
         "agent_version": {"type": "string"},
+        "expires": {"type": "integer", "description": "Unix time when the token expires"},
+        "max_uses": {"type": "integer", "description": "Number of agents the token can enroll"},
         "shell": {"type": "string", "description": "Linux command, run as root"},
         "powershell": {"type": "string", "description": "Windows command, run as administrator"}
     }
