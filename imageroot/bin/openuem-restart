@@ -20,9 +20,10 @@ if systemctl --user -q is-enabled dex-app.service 2>/dev/null; then
 fi
 
 if [[ "$1" == --force || -e restart-needed ]] || ! systemctl --user -q is-active openuem.service; then
-    rm -f restart-needed
     # Every unit is listed: systemd does not restart the children of the pod by itself
     systemctl --user restart "${units[@]}"
+    # Removed only now: a failed restart is tried again at the next configure
+    rm -f restart-needed
 else
     systemctl --user start "${units[@]}"
 fi

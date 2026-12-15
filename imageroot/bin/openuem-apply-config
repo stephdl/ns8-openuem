@@ -10,6 +10,7 @@
 # user domain events run it. The order matters: a failure in the user domain part never leaves the
 # local account open or unchanged.
 
+import fcntl
 import json
 import os
 import ssl
@@ -201,6 +202,9 @@ def apply_sso():
 
 
 def main():
+    # configure-module and the smarthost and user domain events can run together
+    lock = open(".apply-config.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
     wait_console()
     apply_login_methods()
     apply_admin_password()

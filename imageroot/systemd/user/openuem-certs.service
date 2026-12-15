@@ -22,7 +22,7 @@ TimeoutStartSec=600
 # which exists already when the certificates are created again
 ExecStartPre=/bin/mkdir -p certificates/users nats
 ExecStartPre=/bin/touch certificates/users/admin.pfx
-ExecStart=/usr/bin/podman run --rm --pod-id-file %t/openuem.pod-id --name openuem-certs \
+ExecStart=/usr/bin/podman run --rm --replace --pod-id-file %t/openuem.pod-id --name openuem-certs \
     --env-file=./secrets/openuem.env \
     --env ORGNAME=${ORG_NAME} \
     --env COUNTRY=${ORG_COUNTRY} \
