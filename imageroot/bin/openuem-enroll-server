@@ -64,7 +64,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         # The path holds the token: log the client and the status only
         if fmt.startswith('"%s" %s'):
-            print(f"{self.headers.get('X-Forwarded-For', self.client_address[0])} enroll {args[1]}", file=sys.stderr)
+            # No headers yet when the request line itself is malformed
+            headers = getattr(self, "headers", None)
+            client = headers.get("X-Forwarded-For", self.client_address[0]) if headers else self.client_address[0]
+            print(f"{client} enroll {args[1]}", file=sys.stderr)
 
 
 port = int(os.environ["TCP_PORTS"].split(",")[3])
