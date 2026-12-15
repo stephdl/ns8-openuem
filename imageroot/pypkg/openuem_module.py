@@ -171,7 +171,9 @@ def podman_exec(container, args, stdin=None, env=None, check=True, timeout=120):
         if envfile:
             os.unlink(envfile)
     if check and proc.returncode != 0:
-        raise RuntimeError(f"{' '.join(args[:1])} failed in {container}: {proc.stderr.strip()}")
+        # Only the first line: the LINE context of psql repeats the query with its secret values
+        first = (proc.stderr.strip().splitlines() or [""])[0]
+        raise RuntimeError(f"{args[0]} failed in {container}: {first}")
     return proc
 
 
