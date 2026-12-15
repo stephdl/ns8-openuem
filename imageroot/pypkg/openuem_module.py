@@ -128,7 +128,7 @@ def cert_values(data=None, env=None):
     if data:
         for field, key in CERT_FIELDS.items():
             if field in data:
-                values[key] = data[field]
+                values[key] = data[field].strip()
         values["TRAEFIK_HOST"] = data.get("host", values["TRAEFIK_HOST"])
     return values
 
