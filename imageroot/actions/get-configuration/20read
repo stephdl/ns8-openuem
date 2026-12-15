@@ -32,6 +32,8 @@ json.dump({
     "user_domain": env.get("USER_DOMAIN", ""),
     "access_group": env.get("ACCESS_GROUP", ""),
     "mail_from": env.get("MAIL_FROM", ""),
+    "agents_domain": env.get("AGENTS_DOMAIN", ""),
+    "agents_domain_default": om.agents_domain("", host) if host else "",
     "user_domains": sorted(Ldapproxy().get_domains_list()),
     "smarthost_enabled": agent.get_smarthost_settings(rdb)["enabled"],
     "agents_count": count,

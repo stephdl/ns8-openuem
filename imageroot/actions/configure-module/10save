@@ -24,9 +24,13 @@ for field, key in om.CERT_FIELDS.items():
         env[key] = data[field].strip()
     elif key not in os.environ:
         env[key] = om.CERT_DEFAULTS[key]
-for field, key in (("user_domain", "USER_DOMAIN"), ("access_group", "ACCESS_GROUP"), ("mail_from", "MAIL_FROM")):
+for field, key in (("user_domain", "USER_DOMAIN"), ("access_group", "ACCESS_GROUP"), ("mail_from", "MAIL_FROM"),
+                   ("agents_domain", "AGENTS_DOMAIN")):
     if field in data:
         env[key] = data[field]
+# The console reaches the agents at <hostname>.<domain>. Empty: the domain of the host, like the DNS check
+# of the agents worker, so it follows a host change
+env["CONSOLE_DOMAIN"] = om.agents_domain(env.get("AGENTS_DOMAIN", os.environ.get("AGENTS_DOMAIN", "")), data["host"])
 if "TZ" not in os.environ:
     # The containers log in the node time zone
     try:
@@ -35,7 +39,7 @@ if "TZ" not in os.environ:
         env["TZ"] = "UTC"
 
 # Values read by the systemd units: a change restarts the pod in 80start_services
-unit_keys = ["TRAEFIK_HOST", "NATS_PORT", "TZ"] + list(om.CERT_FIELDS.values())
+unit_keys = ["TRAEFIK_HOST", "NATS_PORT", "TZ", "CONSOLE_DOMAIN"] + list(om.CERT_FIELDS.values())
 if any(env.get(k, os.environ.get(k)) != os.environ.get(k) for k in unit_keys):
     open(om.RESTART_NEEDED, "w").close()
 

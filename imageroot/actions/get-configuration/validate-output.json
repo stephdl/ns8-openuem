@@ -4,7 +4,7 @@
     "$id": "http://schema.nethserver.org/openuem/get-configuration-output.json",
     "type": "object",
     "required": ["host", "lets_encrypt", "nats_port", "org_name", "org_country", "org_province", "org_locality",
-        "org_address", "admin_password_set", "user_domain", "access_group", "mail_from", "user_domains",
+        "org_address", "admin_password_set", "user_domain", "access_group", "mail_from", "agents_domain", "agents_domain_default", "user_domains",
         "smarthost_enabled", "agents_count", "running", "certs_locked", "route_missing"],
     "properties": {
         "host": {"type": "string"},
@@ -19,6 +19,8 @@
         "user_domain": {"type": "string"},
         "access_group": {"type": "string"},
         "mail_from": {"type": "string"},
+        "agents_domain": {"type": "string", "description": "Saved DNS domain of the computers, empty for the default"},
+        "agents_domain_default": {"type": "string", "description": "Domain used when agents_domain is empty"},
         "user_domains": {"type": "array", "items": {"type": "string"}},
         "smarthost_enabled": {"type": "boolean"},
         "agents_count": {"type": "integer", "description": "Enrolled agents, from the last apply when the module is stopped"},

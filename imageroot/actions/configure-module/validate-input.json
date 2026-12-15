@@ -16,7 +16,8 @@
             "admin_password": "Example.Password1",
             "user_domain": "example.org",
             "access_group": "uem-admins",
-            "mail_from": "noreply@uem.example.org"
+            "mail_from": "noreply@uem.example.org",
+            "agents_domain": "example.org"
         }
     ],
     "type": "object",
@@ -44,6 +45,11 @@
         },
         "user_domain": {"type": "string", "description": "NS8 user domain for single sign-on. Empty turns it off"},
         "access_group": {"type": "string", "description": "Only members of this group can sign in with the user domain"},
+        "agents_domain": {
+            "type": "string",
+            "description": "DNS domain of the computers. The admin browser opens <computer>.<domain> for remote assistance. Empty means the domain of host",
+            "anyOf": [{"format": "hostname"}, {"maxLength": 0}]
+        },
         "mail_from": {
             "type": "string",
             "description": "Sender address of the notifications. Empty means noreply@<host>",

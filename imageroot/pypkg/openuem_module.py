@@ -120,6 +120,11 @@ def configure_request():
     return data
 
 
+def agents_domain(value, host):
+    """DNS domain of the computers: the given value, else the host without its first label."""
+    return value.strip().lower() or host.split(".", 1)[-1]
+
+
 def cert_values(data=None, env=None):
     """The certificate fields of a request, the saved value for each missing field."""
     env = os.environ if env is None else env
@@ -320,7 +325,7 @@ def write_dex_tls(host):
 
 # Non-secret settings that restore and clone copy from the source environment
 RESTORED_ENV = ["TRAEFIK_HOST", "TRAEFIK_LETS_ENCRYPT", "NATS_PORT", "USER_DOMAIN", "ACCESS_GROUP", "MAIL_FROM",
-                "ADMIN_PASSWORD_SET", "AGENTS_COUNT", "TZ"] + list(CERT_FIELDS.values())
+                "AGENTS_DOMAIN", "ADMIN_PASSWORD_SET", "AGENTS_COUNT", "TZ"] + list(CERT_FIELDS.values())
 
 
 def request_from_env(env):
@@ -333,6 +338,7 @@ def request_from_env(env):
         "user_domain": env.get("USER_DOMAIN", ""),
         "access_group": env.get("ACCESS_GROUP", ""),
         "mail_from": env.get("MAIL_FROM", ""),
+        "agents_domain": env.get("AGENTS_DOMAIN", ""),
     }
     for field, key in CERT_FIELDS.items():
         data[field] = env.get(key, CERT_DEFAULTS[key])

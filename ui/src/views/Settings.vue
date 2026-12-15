@@ -158,6 +158,20 @@
               class="mg-bottom maxwidth"
               ref="org_address"
             />
+            <NsTextInput
+              :label="$t('settings.agents_domain')"
+              v-model.trim="agentsDomain"
+              :placeholder="agentsDomainDefault"
+              :helper-text="
+                $t('settings.agents_domain_helper', {
+                  domain: agentsDomain || agentsDomainDefault || 'example.org',
+                })
+              "
+              :invalid-message="$t(error.agents_domain)"
+              :disabled="stillLoading"
+              class="mg-bottom maxwidth"
+              ref="agents_domain"
+            />
 
             <!-- administrator -->
             <h4 class="section-title">{{ $t("settings.admin_title") }}</h4>
@@ -362,6 +376,8 @@ export default {
       isLetsEncryptEnabled: false,
       natsPort: 0,
       orgName: "",
+      agentsDomain: "",
+      agentsDomainDefault: "",
       orgCountry: "",
       orgProvince: "",
       orgLocality: "",
@@ -397,6 +413,7 @@ export default {
         host: "",
         nats_port: "",
         org_name: "",
+        agents_domain: "",
         org_country: "",
         org_province: "",
         org_locality: "",
@@ -508,6 +525,8 @@ export default {
       this.orgProvince = config.org_province;
       this.orgLocality = config.org_locality;
       this.orgAddress = config.org_address;
+      this.agentsDomain = config.agents_domain;
+      this.agentsDomainDefault = config.agents_domain_default;
       this.agentsCount = config.agents_count;
       this.certsLocked = config.certs_locked;
       this.routeMissing = config.route_missing;
@@ -638,6 +657,14 @@ export default {
       if (this.isSsoOn && !this.accessGroup) {
         this.setError("access_group", "settings.access_group_required");
       }
+      if (
+        this.agentsDomain &&
+        !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i.test(
+          this.agentsDomain
+        )
+      ) {
+        this.setError("agents_domain", "settings.agents_domain_invalid");
+      }
       if (this.mailFrom && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.mailFrom)) {
         this.setError("mail_from", "settings.mail_from_invalid");
       }
@@ -685,6 +712,7 @@ export default {
         user_domain: this.isSsoOn ? this.userDomain : "",
         access_group: this.isSsoOn ? this.accessGroup : "",
         mail_from: this.mailFrom,
+        agents_domain: this.agentsDomain,
       };
       // Without a new password the backend keeps the current one
       if (this.isAdminPasswordActive) {
