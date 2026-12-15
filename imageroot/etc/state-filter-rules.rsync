@@ -1,0 +1,2 @@
+# Enrollment tokens of the source must not enroll agents into the clone
+- /state/secrets/enroll-tokens.json*
