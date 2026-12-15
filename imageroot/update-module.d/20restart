@@ -13,6 +13,11 @@ if ! grep -q '^TRAEFIK_HOST=' environment; then
     exit 0
 fi
 
+if ! systemctl --user -q is-enabled openuem.service; then
+    # A clone kept stopped shares the NATS port of its source: starting it would fight the source for the port
+    exit 0
+fi
+
 # New images: restart every container, then apply the settings to a schema the console may have migrated
 runagent openuem-restart --force
 runagent openuem-apply-config
