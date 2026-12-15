@@ -1,0 +1,29 @@
+{
+  "name": "openuem",
+  "upstream_name": "OpenUEM (version set automatically)",
+  "description": {
+    "en": "OpenUEM endpoint management: inventory, software deployment, updates and remote assistance for your Windows, Linux and macOS computers.",
+    "fr": "Gestion des postes OpenUEM : inventaire, déploiement de logiciels, mises à jour et assistance à distance pour vos ordinateurs Windows, Linux et macOS.",
+    "it": "Gestione degli endpoint OpenUEM: inventario, distribuzione software, aggiornamenti e assistenza remota per i tuoi computer Windows, Linux e macOS.",
+    "de": "OpenUEM-Endpunktverwaltung: Inventar, Softwareverteilung, Updates und Fernwartung für Ihre Windows-, Linux- und macOS-Computer.",
+    "es": "Gestión de equipos OpenUEM: inventario, despliegue de software, actualizaciones y asistencia remota para sus equipos Windows, Linux y macOS.",
+    "pt": "Gestão de equipamentos OpenUEM: inventário, distribuição de software, atualizações e assistência remota para os seus computadores Windows, Linux e macOS.",
+    "pt_BR": "Gerenciamento de endpoints OpenUEM: inventário, distribuição de software, atualizações e assistência remota para seus computadores Windows, Linux e macOS.",
+    "eu": "OpenUEM gailuen kudeaketa: inbentarioa, software-banaketa, eguneraketak eta urruneko laguntza zure Windows, Linux eta macOS ordenagailuentzat."
+  },
+  "categories": [
+    "management"
+  ],
+  "authors": [
+    {
+      "name": "Stephane de Labrusse",
+      "email": "stephdl@de-labrusse.fr"
+    }
+  ],
+  "docs": {
+    "documentation_url": "https://github.com/stephdl/ns8-openuem#readme",
+    "bug_url": "https://github.com/stephdl/dev/issues",
+    "code_url": "https://github.com/stephdl/ns8-openuem"
+  },
+  "source": "ghcr.io/stephdl/openuem"
+}
