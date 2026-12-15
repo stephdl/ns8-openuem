@@ -1,0 +1,40 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman ocsp-app.service
+BindsTo=openuem.service
+After=openuem.service postgres-app.service openuem-certs.service
+Requires=openuem-certs.service
+Before=nats-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/ocsp-app.pid %t/ocsp-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/ocsp-app.pid \
+    --cidfile %t/ocsp-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openuem.pod-id --replace -d --name ocsp-app \
+    --env-file=./secrets/openuem.env \
+    --env OCSP_PORT=8000 \
+    --env TZ=${TZ} \
+    --volume ./certificates/ocsp/ocsp.cer:/usr/bin/certificates/ocsp.cer:ro,z \
+    --volume ./certificates/ocsp/ocsp.key:/usr/bin/certificates/ocsp.key:ro,z \
+    --volume ./certificates/ca/ca.cer:/usr/bin/certificates/ca.cer:ro,z \
+    ${OPENUEM_OCSP_RESPONDER_IMAGE} start
+# NATS refuses every client while the responder does not answer
+ExecStartPost=/bin/bash -c 'for i in $$(seq 60); do \
+    /usr/bin/curl -sf -o /dev/null http://127.0.0.1:$$(cut -d, -f2 <<<"$$TCP_PORTS")/health && exit 0; sleep 1; done; exit 1'
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/ocsp-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/ocsp-app.ctr-id
+PIDFile=%t/ocsp-app.pid
+Type=forking
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target

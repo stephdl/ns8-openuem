@@ -1,0 +1,54 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman console-app.service
+BindsTo=openuem.service
+After=openuem.service postgres-app.service openuem-certs.service nats-app.service
+Requires=openuem-certs.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/console-app.pid %t/console-app.ctr-id
+ExecStartPre=/bin/mkdir -p dex/trust
+# The console serves HTTPS itself on 1323: Traefik connects to it without checking the certificate.
+# Go reads every file of SSL_CERT_DIR: the system CAs plus the Dex certificate of dex/trust.
+# REVERSE_PROXY_SERVER makes the console build its links from the public host name.
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/console-app.pid \
+    --cidfile %t/console-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openuem.pod-id --replace -d --name console-app \
+    --env-file=./secrets/openuem.env \
+    --env-file=./secrets/console.env \
+    --env NATS_SERVERS=nats-server:${NATS_PORT} \
+    --env SERVER_NAME=${TRAEFIK_HOST} \
+    --env REVERSE_PROXY_SERVER=${TRAEFIK_HOST} \
+    --env DOMAIN=${TRAEFIK_HOST} \
+    --env CONSOLE_PORT=1323 \
+    --env AUTH_PORT=1324 \
+    --env ORGNAME=${ORG_NAME} \
+    --env COUNTRY=${ORG_COUNTRY} \
+    --env ORGPROVINCE=${ORG_PROVINCE} \
+    --env ORGLOCALITY=${ORG_LOCALITY} \
+    --env ORGADDRESS=${ORG_ADDRESS} \
+    --env TZ=${TZ} \
+    --env SSL_CERT_DIR=/etc/ssl/certs:/etc/openuem-trust \
+    --volume ./certificates/console/console.cer:/bin/certificates/console.cer:ro,z \
+    --volume ./certificates/console/console.key:/bin/certificates/console.key:ro,z \
+    --volume ./certificates/console/sftp.key:/bin/certificates/sftp.key:ro,z \
+    --volume ./certificates/ca/ca.cer:/bin/certificates/ca.cer:ro,z \
+    --volume ./dex/trust:/etc/openuem-trust:ro,z \
+    ${OPENUEM_CONSOLE_IMAGE} start
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/console-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/console-app.ctr-id
+PIDFile=%t/console-app.pid
+Type=forking
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target

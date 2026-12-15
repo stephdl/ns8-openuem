@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import agent
+
+# The settings that live in the OpenUEM database: admin password, smarthost, single sign-on
+agent.run_helper("runagent", "openuem-apply-config").check_returncode()

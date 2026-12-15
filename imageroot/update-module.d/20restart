@@ -1,0 +1,18 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+set -e
+exec 1>&2
+
+if ! grep -q '^TRAEFIK_HOST=' environment; then
+    # Not configured yet: nothing runs
+    exit 0
+fi
+
+# New images: restart every container, then apply the settings to a schema the console may have migrated
+runagent openuem-restart --force
+runagent openuem-apply-config

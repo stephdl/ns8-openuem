@@ -1,0 +1,44 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Creates the missing certificates in state/certificates and writes nats/nats.cfg.
+# A certificate whose files exist is kept: the script only fills the gaps.
+
+[Unit]
+Description=OpenUEM certificates
+BindsTo=openuem.service
+After=openuem.service postgres-app.service
+Before=ocsp-app.service nats-app.service openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service console-app.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+TimeoutStartSec=600
+# Certificate login is off: an empty admin.pfx stops the script before it creates the admin user,
+# which exists already when the certificates are created again
+ExecStartPre=/bin/mkdir -p certificates/users nats
+ExecStartPre=/bin/touch certificates/users/admin.pfx
+ExecStart=/usr/bin/podman run --rm --pod-id-file %t/openuem.pod-id --name openuem-certs \
+    --env-file=./secrets/openuem.env \
+    --env ORGNAME=${ORG_NAME} \
+    --env COUNTRY=${ORG_COUNTRY} \
+    --env ORGPROVINCE=${ORG_PROVINCE} \
+    --env ORGLOCALITY=${ORG_LOCALITY} \
+    --env ORGADDRESS=${ORG_ADDRESS} \
+    --env DOMAIN=${TRAEFIK_HOST} \
+    --env SERVER_NAME=${TRAEFIK_HOST} \
+    --env NATS_SERVER=${TRAEFIK_HOST} \
+    --env NATS_PORT=${NATS_PORT} \
+    --env OCSP=http://${TRAEFIK_HOST}/ocsp \
+    --volume ./certificates:/certificates:z \
+    --volume ./nats:/etc/nats:z \
+    --entrypoint /bin/bash \
+    ${OPENUEM_CERT_MANAGER_IMAGE} -c "/bin/create-certs.sh && /bin/generate-nats-conf.sh"
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target

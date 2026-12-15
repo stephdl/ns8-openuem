@@ -1,0 +1,16 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+set -e
+
+# A stopped module has nothing new since its last dump
+if ! systemctl --user -q is-active postgres-app.service; then
+    echo "postgres-app is not running, the previous dump is kept" 1>&2
+    exit 0
+fi
+podman exec postgres-app pg_dump -U openuem --format=c openuem > openuem.pg_dump.tmp
+mv openuem.pg_dump.tmp openuem.pg_dump

@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import os
+import sys
+import agent
+import openuem_module as om
+from agent.ldapproxy import Ldapproxy
+
+env = os.environ
+host = env.get("TRAEFIK_HOST", "")
+count = om.agents_count()
+running = count is not None
+if count is None:
+    count = om.saved_agents_count()
+route_missing = False
+if host:
+    route = om.own_route()
+    route_missing = route is not None and not route
+rdb = agent.redis_connect(use_replica=True)
+json.dump({
+    "host": host,
+    "lets_encrypt": env.get("TRAEFIK_LETS_ENCRYPT") == "True",
+    "nats_port": int(env.get("NATS_PORT") or om.DEFAULT_NATS_PORT),
+    **{field: env.get(key, om.CERT_DEFAULTS[key]) for field, key in om.CERT_FIELDS.items()},
+    "admin_password_set": env.get("ADMIN_PASSWORD_SET") == "1",
+    "user_domain": env.get("USER_DOMAIN", ""),
+    "access_group": env.get("ACCESS_GROUP", ""),
+    "mail_from": env.get("MAIL_FROM", ""),
+    "user_domains": sorted(Ldapproxy().get_domains_list()),
+    "smarthost_enabled": agent.get_smarthost_settings(rdb)["enabled"],
+    "agents_count": count,
+    "running": running,
+    "certs_locked": count > 0,
+    "route_missing": route_missing,
+}, fp=sys.stdout)

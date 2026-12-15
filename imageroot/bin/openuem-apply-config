@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Push the NS8 settings into the OpenUEM database: login methods, admin password, smarthost and
+# single sign-on through Dex. Idempotent: configure-module, update-module and the smarthost and
+# user domain events run it. The order matters: a failure in the user domain part never leaves the
+# local account open or unchanged.
+
+import json
+import os
+import ssl
+import subprocess
+import sys
+import time
+import urllib.request
+import agent
+import openuem_module as om
+from agent.ldapproxy import Ldapproxy
+
+os.environ.setdefault("AGENT_STATE_DIR", os.getcwd())
+env = os.environ
+host = env["TRAEFIK_HOST"]
+STARTUP_TIMEOUT = 300
+
+
+def console_answers():
+    """The console answers on its own HTTPS port. Redirects are not followed: any HTTP answer is enough."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    port = env["TCP_PORTS"].split(",")[0]
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), NoRedirect)
+    try:
+        opener.open(f"https://127.0.0.1:{port}/login", timeout=5).close()
+        return True
+    except urllib.error.HTTPError:
+        return True
+    except OSError:
+        return False
+
+
+def wait_console():
+    """The console creates its tables and the openuem account at the first start."""
+    deadline = time.time() + STARTUP_TIMEOUT
+    while time.time() < deadline:
+        try:
+            if console_answers() and om.psql("SELECT count(*) FROM users WHERE uid = 'openuem';") == "1":
+                return
+        except (RuntimeError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(3)
+    raise RuntimeError("the OpenUEM console did not start in time")
+
+
+def apply_login_methods():
+    # Certificate login needs the auth port 1324, which is not published. Self registration stays off.
+    om.psql("INSERT INTO authentications (use_certificates) SELECT false "
+            "WHERE NOT EXISTS (SELECT 1 FROM authentications);\n"
+            "UPDATE authentications SET use_certificates = false, allow_register = false, use_passwd = true;\n")
+
+
+def apply_admin_password():
+    try:
+        with open(om.ADMIN_PENDING) as f:
+            password = f.read()
+    except FileNotFoundError:
+        return
+    count = om.psql("WITH u AS (UPDATE users SET hash = :'hash', register = 'users.completed', passwd = true "
+                    "WHERE uid = 'openuem' RETURNING 1) SELECT count(*) FROM u;\n",
+                    {"hash": om.argon2id_hash(password)})
+    agent.assert_exp(count == "1", "the openuem account is missing")
+    os.unlink(om.ADMIN_PENDING)
+    # Set only now: the console has the new hash
+    agent.set_env("ADMIN_PASSWORD_SET", "1")
+    om.log("password of the openuem account updated")
+
+
+def apply_smarthost():
+    smtp = agent.get_smarthost_settings(agent.redis_connect(use_replica=True))
+    server = smtp["host"] if smtp["enabled"] else ""
+    if server in ("127.0.0.1", "localhost", "::1"):
+        # Inside the pod the node loopback is 10.0.2.2
+        server = "10.0.2.2"
+    auth = "LOGIN" if smtp["enabled"] and smtp["username"] else "NOAUTH"
+    sender = env.get("MAIL_FROM") or f"noreply@{host}"
+    # The notification worker reads the row without tenant, the console the row of each tenant: same values
+    om.psql("UPDATE settings SET smtp_server = :'server', smtp_port = :'port', smtp_user = :'user', "
+            "smtp_password = :'password', smtp_auth = :'auth', smtp_tls = :'tls', smtp_starttls = :'starttls', "
+            "message_from = :'sender';\n", {
+                "server": server,
+                "port": str(smtp["port"] or 587),
+                "user": smtp["username"] if smtp["enabled"] else "",
+                "password": smtp["password"] if smtp["enabled"] else "",
+                "auth": auth,
+                "tls": "true" if smtp["encrypt_smtp"] == "tls" else "false",
+                "starttls": "true" if smtp["encrypt_smtp"] == "starttls" else "false",
+                "sender": sender,
+            })
+
+
+def dex_config(domain_name, domain):
+    hidden = Ldapproxy().get_ldap_users_search_filter_clause(domain_name)
+    if domain["schema"] == "rfc2307":
+        user_class, login = "(objectClass=posixAccount)", "uid"
+        # NS8 OpenLDAP has no memberOf: the posixGroup lists its members by uid
+        groups = {"baseDN": domain["base_dn"], "filter": "(objectClass=posixGroup)",
+                  "userMatchers": [{"userAttr": "uid", "groupAttr": "memberUid"}], "nameAttr": "cn"}
+    else:
+        user_class, login = "(&(objectClass=user)(objectCategory=person))", "sAMAccountName"
+        groups = {"baseDN": domain["base_dn"], "filter": "(objectClass=group)",
+                  "userMatchers": [{"userAttr": "DN", "groupAttr": "member"}], "nameAttr": "cn"}
+    return {
+        "issuer": f"https://{host}/dex",
+        "storage": {"type": "sqlite3", "config": {"file": "/var/dex/dex.db"}},
+        # HTTP for Traefik, HTTPS for the console inside the pod
+        "web": {"http": "0.0.0.0:5556", "https": "0.0.0.0:443",
+                "tlsCert": "/etc/dex/tls.cer", "tlsKey": "/etc/dex/tls.key"},
+        "logger": {"level": "info", "format": "text"},
+        "oauth2": {"skipApprovalScreen": True},
+        "enablePasswordDB": False,
+        # The console uses PKCE without a client secret
+        "staticClients": [{"id": "openuem", "name": "OpenUEM", "public": True,
+                           "redirectURIs": [f"https://{host}/oidc/callback"]}],
+        "connectors": [{
+            "type": "ldap",
+            "id": "ldap",
+            "name": domain_name,
+            "config": {
+                "host": f"accountprovider:{domain['port']}",
+                # ldapproxy listens on the node loopback only
+                "insecureNoSSL": True,
+                "bindDN": domain["bind_dn"],
+                "bindPW": "$DEX_LDAP_BINDPW",
+                "usernamePrompt": "Username",
+                "userSearch": {
+                    "baseDN": domain["base_dn"],
+                    "filter": f"(&{user_class}{hidden})",
+                    "username": login,
+                    "idAttr": login,
+                    # The console keys its accounts on preferred_username
+                    "preferredUsernameAttr": login,
+                    # Dex refuses an entry without mail, and NS8 users often have none
+                    "emailAttr": "mail",
+                    "emailSuffix": domain_name,
+                    # NS8 OpenLDAP splits cn and sn badly, displayName is reliable
+                    "nameAttr": "displayName",
+                },
+                "groupSearch": groups,
+            },
+        }],
+    }
+
+
+def systemctl(*args):
+    agent.run_helper("systemctl", "--user", *args).check_returncode()
+
+
+def disable_sso(reason):
+    om.psql("UPDATE authentications SET use_oidc = false;\n")
+    if subprocess.run(["systemctl", "--user", "-q", "is-enabled", "dex-app.service"]).returncode == 0:
+        systemctl("disable", "--now", "dex-app.service")
+    om.log(f"single sign-on is off: {reason}")
+
+
+def apply_sso():
+    domain_name = env.get("USER_DOMAIN", "")
+    group = env.get("ACCESS_GROUP", "")
+    if not domain_name or not group:
+        disable_sso("no user domain or no access group")
+        return
+    domain = Ldapproxy().get_domain(domain_name)
+    if not domain:
+        # The domain was removed: local login keeps working
+        print(agent.SD_WARNING + f"user domain {domain_name} not found", file=sys.stderr)
+        disable_sso(f"user domain {domain_name} not found")
+        return
+    changed = om.write_private(os.path.join(om.DEX_DIR, "config.yaml"),
+                               json.dumps(dex_config(domain_name, domain), indent=2) + "\n", 0o644)
+    changed |= om.write_env(om.DEX_ENV, {"DEX_LDAP_BINDPW": domain["bind_password"]})
+    systemctl("enable", "dex-app.service")
+    if changed:
+        systemctl("restart", "dex-app.service")
+    else:
+        systemctl("start", "dex-app.service")
+    # The provider "authelia" makes the console ask for the groups scope, then it checks the role
+    om.psql("UPDATE authentications SET use_oidc = true, oidc_provider = 'authelia', "
+            "oidc_issuer_url = :'issuer', oidc_client_id = 'openuem', oidc_role = :'role', "
+            "oidc_auto_create_account = true, oidc_auto_approve = true, "
+            "oidc_cookie_encription_key = CASE WHEN length(oidc_cookie_encription_key) = 32 "
+            "THEN oidc_cookie_encription_key ELSE :'cookie' END;\n",
+            {"issuer": f"https://{host}/dex", "role": group, "cookie": om.generate_password(32)})
+
+
+def main():
+    wait_console()
+    apply_login_methods()
+    apply_admin_password()
+    apply_smarthost()
+    apply_sso()
+    count = om.agents_count()
+    if count is not None:
+        agent.set_env("AGENTS_COUNT", str(count))
+
+
+if __name__ == "__main__":
+    main()

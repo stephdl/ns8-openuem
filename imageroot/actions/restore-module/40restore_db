@@ -1,0 +1,33 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Load the dump into a new database volume with a temporary PostgreSQL container.
+# The entrypoint sources restore.sh once the empty database exists, then the script stops the server.
+
+set -e
+exec 1>&2
+
+if [[ ! -f openuem.pg_dump ]]; then
+    echo "openuem.pg_dump not found: the database starts empty"
+    exit 0
+fi
+
+mkdir -p restore
+cat > restore/restore.sh <<'SCRIPT'
+pg_restore --no-owner --no-privileges -U "$POSTGRES_USER" -d "$POSTGRES_DB" < /dev/stdin
+docker_temp_server_stop
+exit 0
+SCRIPT
+
+podman volume rm --force pgdata >/dev/null 2>&1 || true
+podman run --rm -i --name openuem-restore \
+    --env-file=./secrets/postgres.env \
+    --volume pgdata:/var/lib/postgresql:Z \
+    --volume ./restore:/docker-entrypoint-initdb.d:z \
+    --network=none \
+    "${POSTGRES_IMAGE}" < openuem.pg_dump
+rm -rf restore openuem.pg_dump
