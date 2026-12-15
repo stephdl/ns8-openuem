@@ -1,0 +1,59 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "configure-module input",
+    "$id": "http://schema.nethserver.org/openuem/configure-module-input.json",
+    "description": "Configure OpenUEM. A request without host keeps the saved one.",
+    "examples": [
+        {
+            "host": "uem.example.org",
+            "lets_encrypt": true,
+            "nats_port": 4433,
+            "org_name": "Example",
+            "org_country": "FR",
+            "org_province": "Rhone",
+            "org_locality": "Lyon",
+            "org_address": "",
+            "admin_password": "Example.Password1",
+            "user_domain": "example.org",
+            "access_group": "uem-admins",
+            "mail_from": "noreply@uem.example.org",
+            "agents_domain": "example.org"
+        }
+    ],
+    "type": "object",
+    "properties": {
+        "host": {
+            "type": "string",
+            "description": "Host name of the console, also used by the agents to reach NATS and OCSP",
+            "anyOf": [{"format": "hostname", "pattern": "\\."}, {"maxLength": 0}]
+        },
+        "lets_encrypt": {"type": "boolean", "description": "Request a Let's Encrypt certificate"},
+        "nats_port": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 65535,
+            "description": "Public TCP port where the agents connect to NATS"
+        },
+        "org_name": {"type": "string", "maxLength": 64, "description": "Organization written in the certificates"},
+        "org_country": {"type": "string", "pattern": "^([A-Z]{2})?$", "description": "Two letter country code"},
+        "org_province": {"type": "string", "maxLength": 64},
+        "org_locality": {"type": "string", "maxLength": 64},
+        "org_address": {"type": "string", "maxLength": 128},
+        "admin_password": {
+            "type": "string",
+            "description": "New password of the openuem account. Empty keeps the current one"
+        },
+        "user_domain": {"type": "string", "description": "NS8 user domain for single sign-on. Empty turns it off"},
+        "access_group": {"type": "string", "description": "Only members of this group can sign in with the user domain"},
+        "agents_domain": {
+            "type": "string",
+            "description": "DNS domain of the computers. The admin browser opens <computer>.<domain> for remote assistance. Empty means the domain of host",
+            "anyOf": [{"format": "hostname"}, {"maxLength": 0}]
+        },
+        "mail_from": {
+            "type": "string",
+            "description": "Sender address of the notifications. Empty means noreply@<host>",
+            "anyOf": [{"format": "email"}, {"maxLength": 0}]
+        }
+    }
+}

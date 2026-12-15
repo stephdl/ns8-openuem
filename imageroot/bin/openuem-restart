@@ -1,0 +1,29 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Start the pod, or restart it when configure-module changed a value the units read.
+# --force restarts it in every case, as after an image update.
+
+set -e
+exec 1>&2
+
+units=(openuem.service postgres-app.service openuem-certs.service ocsp-app.service nats-app.service
+    openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service
+    console-app.service openuem-enroll.service)
+# Dex joins the pod only when single sign-on is configured
+if systemctl --user -q is-enabled dex-app.service 2>/dev/null; then
+    units+=(dex-app.service)
+fi
+
+if [[ "$1" == --force || -e restart-needed ]] || ! systemctl --user -q is-active openuem.service; then
+    # Every unit is listed: systemd does not restart the children of the pod by itself
+    systemctl --user restart "${units[@]}"
+    # Removed only now: a failed restart is tried again at the next configure
+    rm -f restart-needed
+else
+    systemctl --user start "${units[@]}"
+fi

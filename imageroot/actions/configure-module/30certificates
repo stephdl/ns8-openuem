@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import shutil
+import openuem_module as om
+
+# 05validate_lock refused the change when agents are enrolled. Here, a change of the certificate
+# fields with no agent, or on a clone without route, removes every certificate: openuem-certs creates them again.
+values = om.cert_values()
+old = om.read_cert_signature()
+if om.certs_exist() and old and old != values:
+    om.log(f"certificate fields changed, the certificates are created again for {values['TRAEFIK_HOST']}")
+    shutil.rmtree(om.CERTS_DIR)
+    shutil.rmtree(om.NATS_DIR, ignore_errors=True)
+    open(om.RESTART_NEEDED, "w").close()
+om.write_cert_signature(values)
+if om.write_dex_tls(values["TRAEFIK_HOST"]):
+    open(om.RESTART_NEEDED, "w").close()

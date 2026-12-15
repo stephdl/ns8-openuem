@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import os
+import sys
+import agent
+import openuem_module as om
+
+agent.set_weight(os.path.basename(__file__), 0)
+
+# The host, the organization and the NATS port are written in the agent certificates and settings.
+# Once an agent is enrolled they are read-only: changing them would cut every agent.
+data = om.configure_request()
+if not om.certs_exist():
+    sys.exit(0)
+# Without a signature, the saved settings are the ones written in the certificates
+old = om.read_cert_signature() or om.cert_values()
+new = om.cert_values(data)
+changed = [key for key in new if new[key] != old.get(key, "")]
+port = data.get("nats_port")
+if port is not None and str(port) != os.environ.get("NATS_PORT"):
+    changed.append("NATS_PORT")
+if not changed or om.is_unrouted_clone(om.own_route()):
+    sys.exit(0)
+count = om.agents_count()
+if count == 0:
+    sys.exit(0)
+# A wrong count would remove the CA of enrolled agents: refuse while the database does not answer
+error = "locked_by_agents" if count else "agents_count_unknown"
+fields = {v: k for k, v in om.CERT_FIELDS.items()}
+fields.update({"TRAEFIK_HOST": "host", "NATS_PORT": "nats_port"})
+agent.set_status("validation-failed")
+json.dump([{"field": fields[key], "parameter": fields[key], "value": "", "error": error} for key in changed],
+          fp=sys.stdout)
+sys.exit(6)

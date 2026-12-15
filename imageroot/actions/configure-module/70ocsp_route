@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import time
+import urllib.error
+import urllib.request
+import sys
+import agent
+import openuem_module as om
+
+# Before the services start: NATS refuses every client until it can fetch the OCSP URL
+# http://<host>/ocsp written in the certificates. Plain HTTP, like every OCSP responder.
+if not om.routes_allowed():
+    sys.exit(0)
+module_id = os.environ["MODULE_ID"]
+agent.set_route({
+    "instance": f"{module_id}-ocsp",
+    "url": "http://127.0.0.1:" + os.environ["TCP_PORTS"].split(",")[1],
+    "host": os.environ["TRAEFIK_HOST"],
+    "path": "/ocsp",
+    "strip_prefix": True,
+    "http2https": False,
+    "lets_encrypt": False,
+})
+
+# Traefik loads the route a few seconds later. Until then it answers 404 and NATS would refuse its clients.
+for _ in range(30):
+    try:
+        urllib.request.urlopen(urllib.request.Request("http://127.0.0.1/ocsp/", headers={"Host": os.environ["TRAEFIK_HOST"]}), timeout=3)
+        break
+    except urllib.error.HTTPError as ex:
+        if ex.code != 404:
+            break
+    except OSError:
+        pass
+    time.sleep(1)
+else:
+    print(agent.SD_WARNING + "Traefik does not route /ocsp yet, the clients connect at their next attempt", file=sys.stderr)

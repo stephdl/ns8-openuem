@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import os
+import re
+import sys
+import agent
+import openuem_module as om
+
+agent.set_weight(os.path.basename(__file__), 0)
+
+# The certificate subject goes into the NATS authorization list as a DN string: these characters break it
+# systemd reads state/environment: a quote in a value breaks the line, so quotes are refused too
+DN_FORBIDDEN = re.compile(r"[,\"'\\=+<>;#\x00-\x1f\x7f]")
+
+data = om.configure_request()
+errors = []
+
+
+def error(field, value, name):
+    errors.append({"field": field, "parameter": field, "value": value, "error": name})
+
+
+if not data["host"]:
+    error("host", "", "host_required")
+password = data.get("admin_password", "")
+if password:
+    name = om.password_error(password)
+    if name:
+        error("admin_password", "", name)
+elif os.environ.get("ADMIN_PASSWORD_SET") != "1" and not os.path.exists(om.ADMIN_PENDING):
+    error("admin_password", "", "admin_password_required")
+values = om.cert_values(data)
+if not values["ORG_NAME"].strip():
+    error("org_name", "", "org_name_required")
+if not values["ORG_COUNTRY"]:
+    error("org_country", "", "org_country_required")
+for field, key in om.CERT_FIELDS.items():
+    if DN_FORBIDDEN.search(values[key]):
+        error(field, values[key], "forbidden_characters")
+
+if errors:
+    agent.set_status("validation-failed")
+    # Passwords are never echoed back
+    json.dump(errors, fp=sys.stdout)
+    sys.exit(4)

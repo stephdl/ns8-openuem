@@ -1,0 +1,47 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# This unit creates the pod. Every OpenUEM container joins it.
+
+[Unit]
+Description=Podman openuem.service
+Requires=postgres-app.service openuem-certs.service ocsp-app.service nats-app.service openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service console-app.service
+Before=postgres-app.service openuem-certs.service ocsp-app.service nats-app.service openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service console-app.service dex-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/openuem.pid %t/openuem.pod-id
+# pasta keeps the address of the agents in the NATS log, slirp4netns shows 10.0.2.100 instead.
+# --map-gw makes 10.0.2.2 lead to the node loopback: ldapproxy and the smarthost.
+# The host name leads to 127.0.0.2, where Dex answers on 443: the console reaches the issuer
+# without Let's Encrypt. Not 127.0.0.1: podman shares that line with container names and drops it.
+# TCP_PORTS is split here and never stored: the core gives a clone or a restore new ports.
+ExecStartPre=/bin/bash -c 'IFS=, read -r console ocsp dex _ <<<"$$TCP_PORTS"; \
+    exec /usr/bin/podman pod create --infra-conmon-pidfile %t/openuem.pid \
+    --pod-id-file %t/openuem.pod-id \
+    --name openuem \
+    --hostname $${TRAEFIK_HOST} \
+    --network=pasta:-a,10.0.2.100,-n,24,-g,10.0.2.2,--map-gw \
+    --sysctl net.ipv4.ip_unprivileged_port_start=0 \
+    --publish 127.0.0.1:$$console:1323 \
+    --publish 127.0.0.1:$$ocsp:8000 \
+    --publish 127.0.0.1:$$dex:5556 \
+    --publish $${NATS_PORT}:$${NATS_PORT} \
+    --add-host=$${TRAEFIK_HOST}:127.0.0.2 \
+    --add-host=nats-server:127.0.0.1 \
+    --add-host=accountprovider:10.0.2.2 \
+    --replace'
+ExecStart=/usr/bin/podman pod start --pod-id-file %t/openuem.pod-id
+ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/openuem.pod-id -t 10
+ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file %t/openuem.pod-id
+PIDFile=%t/openuem.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

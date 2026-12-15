@@ -1,0 +1,39 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Runs only when a user domain and an access group are set: configure-module enables it.
+
+[Unit]
+Description=Podman dex-app.service
+BindsTo=openuem.service
+After=openuem.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/dex-app.pid %t/dex-app.ctr-id
+# HTTP on 5556 for Traefik, HTTPS on 443 for the console inside the pod
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/dex-app.pid \
+    --cidfile %t/dex-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openuem.pod-id --replace -d --name dex-app \
+    --env-file=./secrets/dex.env \
+    --volume ./dex/config.yaml:/etc/dex/config.yaml:ro,z \
+    --volume ./dex/tls.cer:/etc/dex/tls.cer:ro,z \
+    --volume ./dex/tls.key:/etc/dex/tls.key:ro,z \
+    --volume dex-data:/var/dex:Z \
+    ${DEX_IMAGE} dex serve /etc/dex/config.yaml
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/dex-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/dex-app.ctr-id
+# Dex exits with 2 when it is stopped with SIGTERM
+SuccessExitStatus=2
+PIDFile=%t/dex-app.pid
+Type=forking
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target

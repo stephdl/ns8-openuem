@@ -1,0 +1,13 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+set -e
+exec 1>&2
+
+# Not configured or stopped: the next configure-module applies the smarthost
+systemctl --user -q is-active console-app.service || exit 0
+runagent openuem-apply-config

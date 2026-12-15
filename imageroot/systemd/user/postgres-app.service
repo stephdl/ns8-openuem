@@ -1,0 +1,37 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman postgres-app.service
+BindsTo=openuem.service
+After=openuem.service
+Before=openuem-certs.service ocsp-app.service nats-app.service console-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStartSec=300
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/postgres-app.pid %t/postgres-app.ctr-id
+# PostgreSQL 18 keeps its data in a versioned folder under /var/lib/postgresql
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/postgres-app.pid \
+    --cidfile %t/postgres-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openuem.pod-id --replace -d --name postgres-app \
+    --env-file=./secrets/postgres.env \
+    --volume pgdata:/var/lib/postgresql:Z \
+    ${POSTGRES_IMAGE}
+# The other units connect at once: wait until the server accepts connections
+ExecStartPost=/bin/bash -c 'for i in $$(seq 120); do \
+    /usr/bin/podman exec postgres-app pg_isready -q -h 127.0.0.1 -U openuem && exit 0; sleep 1; done; exit 1'
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/postgres-app.ctr-id -t 60
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/postgres-app.ctr-id
+PIDFile=%t/postgres-app.pid
+Type=forking
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target

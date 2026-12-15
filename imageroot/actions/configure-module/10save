@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import agent
+import openuem_module as om
+
+data = om.configure_request()
+
+env = {"TRAEFIK_HOST": data["host"]}
+if "lets_encrypt" in data:
+    env["TRAEFIK_LETS_ENCRYPT"] = str(data["lets_encrypt"])
+if "nats_port" in data:
+    env["NATS_PORT"] = str(data["nats_port"])
+elif "NATS_PORT" not in os.environ:
+    # A second instance on the node starts on the next free port
+    env["NATS_PORT"] = str(om.free_port(agent.redis_connect()))
+for field, key in om.CERT_FIELDS.items():
+    if field in data:
+        env[key] = data[field].strip()
+    elif key not in os.environ:
+        env[key] = om.CERT_DEFAULTS[key]
+for field, key in (("user_domain", "USER_DOMAIN"), ("access_group", "ACCESS_GROUP"), ("mail_from", "MAIL_FROM"),
+                   ("agents_domain", "AGENTS_DOMAIN")):
+    if field in data:
+        env[key] = data[field]
+# The console reaches the agents at <hostname>.<domain>. Empty: the domain of the host, like the DNS check
+# of the agents worker, so it follows a host change
+env["CONSOLE_DOMAIN"] = om.agents_domain(env.get("AGENTS_DOMAIN", os.environ.get("AGENTS_DOMAIN", "")), data["host"])
+if "TZ" not in os.environ:
+    # The containers log in the node time zone
+    try:
+        env["TZ"] = os.readlink("/etc/localtime").split("zoneinfo/", 1)[1]
+    except (OSError, IndexError):
+        env["TZ"] = "UTC"
+
+# Values read by the systemd units: a change restarts the pod in 80start_services
+unit_keys = ["TRAEFIK_HOST", "NATS_PORT", "TZ", "CONSOLE_DOMAIN"] + list(om.CERT_FIELDS.values())
+if any(env.get(k, os.environ.get(k)) != os.environ.get(k) for k in unit_keys):
+    open(om.RESTART_NEEDED, "w").close()
+
+for key, value in env.items():
+    agent.set_env(key, value)
+
+if data.get("admin_password"):
+    om.write_private(om.ADMIN_PENDING, data["admin_password"])
+
+domain = env.get("USER_DOMAIN", os.environ.get("USER_DOMAIN", ""))
+agent.bind_user_domains([domain] if domain else [])
+
+# The systemd units read the environment file: write it before 80start_services
+agent.dump_env()

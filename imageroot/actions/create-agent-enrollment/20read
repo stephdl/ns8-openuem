@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import sys
+import agent
+import openuem_enroll
+import openuem_module as om
+
+request = json.load(sys.stdin) or {}
+agent.assert_exp(om.certs_exist(), "the certificates are not created yet")
+json.dump(openuem_enroll.enrollment(request.get("max_uses", openuem_enroll.DEFAULT_MAX_USES)), fp=sys.stdout)

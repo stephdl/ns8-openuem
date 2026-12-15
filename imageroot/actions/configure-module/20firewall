@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import agent
+
+port = os.environ["NATS_PORT"]
+# replace_ports closes the old port when the NATS port changes
+agent.assert_exp(agent.add_public_service(os.environ["MODULE_ID"], [f"{port}/tcp"], replace_ports=True))

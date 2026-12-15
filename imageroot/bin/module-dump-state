@@ -1,0 +1,20 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+set -e
+
+if ! systemctl --user -q is-enabled openuem.service; then
+    # Never configured, or a clone kept stopped: no database to save. restore-module accepts a backup without dump
+    exit 0
+fi
+# module-cleanup-state removes the dump after each backup: a stopped database would leave the backup without data
+if ! systemctl --user -q is-active postgres-app.service; then
+    echo "postgres-app is not running: start the module before the backup" 1>&2
+    exit 1
+fi
+podman exec postgres-app pg_dump -U openuem --format=c openuem > openuem.pg_dump.tmp
+mv openuem.pg_dump.tmp openuem.pg_dump

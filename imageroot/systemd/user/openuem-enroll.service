@@ -1,0 +1,21 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Serves the agent certificates for a valid enrollment token. It runs on the node, outside the pod.
+
+[Unit]
+Description=OpenUEM agent enrollment endpoint
+After=openuem-certs.service
+
+[Service]
+EnvironmentFile=%S/state/environment
+Environment=PYTHONPATH=%S/pypkg
+WorkingDirectory=%S/state
+ExecStart=/usr/bin/python3 %S/bin/openuem-enroll-server
+Restart=always
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target

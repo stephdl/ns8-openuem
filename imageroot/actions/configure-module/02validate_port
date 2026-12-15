@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import os
+import sys
+import agent
+import openuem_module as om
+
+agent.set_weight(os.path.basename(__file__), 0)
+
+data = om.configure_request()
+port = data.get("nats_port")
+if port is None or str(port) == os.environ.get("NATS_PORT"):
+    sys.exit(0)
+
+
+def fail(error):
+    agent.set_status("validation-failed")
+    json.dump([{"field": "nats_port", "parameter": "nats_port", "value": port, "error": error}], fp=sys.stdout)
+    sys.exit(3)
+
+
+if om.ALLOCATOR_RANGE[0] <= port <= om.ALLOCATOR_RANGE[1]:
+    fail("port_in_allocator_range")
+rdb = agent.redis_connect()
+if om.port_used_by_other_module(rdb, port, os.environ["MODULE_ID"], os.environ["NODE_ID"]):
+    fail("port_used_by_module")
+if om.port_listening(port):
+    fail("port_in_use")

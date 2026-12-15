@@ -1,0 +1,35 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "local>NethServer/.github:ns8-automerge"
+  ],
+  "packageRules": [
+    {
+      "description": "Stay on PostgreSQL 18: a new major needs a dump and restore of the database",
+      "matchPackageNames": [
+        "postgres",
+        "docker.io/library/postgres"
+      ],
+      "allowedVersions": "/^18\\.\\d+$/"
+    },
+    {
+      "description": "The four OpenUEM images come from one release: update them together",
+      "matchPackageNames": [
+        "/openuem\\/openuem-/"
+      ],
+      "groupName": "OpenUEM"
+    },
+    {
+      "description": "OpenUEM 0.x minor releases can change the database or the certificates: review them by hand",
+      "matchPackageNames": [
+        "/openuem\\/openuem-/",
+        "open-uem/openuem-agent"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "automerge": false
+    }
+  ]
+}

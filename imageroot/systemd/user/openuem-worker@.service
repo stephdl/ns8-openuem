@@ -1,0 +1,43 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# One worker per role: notifications, cert-manager or agents. The role names the certificate folder.
+
+[Unit]
+Description=Podman openuem-worker@%i.service
+BindsTo=openuem.service
+After=openuem.service postgres-app.service openuem-certs.service nats-app.service
+Requires=openuem-certs.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/openuem-worker-%i.pid %t/openuem-worker-%i.ctr-id
+# Only the cert-manager worker signs certificates: it alone gets the CA key
+ExecStart=/bin/bash -c 'case "%i" in notifications) dir=notification-worker ;; *) dir=%i-worker ;; esac; \
+    extra=(); [ "%i" = cert-manager ] && extra=(--volume ./certificates/ca/ca.key:/tmp/certificates/ca.key:ro,z); \
+    exec /usr/bin/podman run --conmon-pidfile %t/openuem-worker-%i.pid \
+    --cidfile %t/openuem-worker-%i.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openuem.pod-id --replace -d --name openuem-worker-%i \
+    --env-file=./secrets/openuem.env \
+    --env NATS_SERVERS=nats-server:$${NATS_PORT} \
+    --env OCSP=http://$${TRAEFIK_HOST}/ocsp \
+    --env TZ=$${TZ} \
+    --volume ./certificates/$$dir/worker.cer:/tmp/certificates/worker.cer:ro,z \
+    --volume ./certificates/$$dir/worker.key:/tmp/certificates/worker.key:ro,z \
+    --volume ./certificates/ca/ca.cer:/tmp/certificates/ca.cer:ro,z \
+    "$${extra[@]}" \
+    $${OPENUEM_WORKER_IMAGE} %i start'
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/openuem-worker-%i.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/openuem-worker-%i.ctr-id
+PIDFile=%t/openuem-worker-%i.pid
+Type=forking
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,39 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman nats-app.service
+BindsTo=openuem.service
+After=openuem.service openuem-certs.service ocsp-app.service
+Requires=openuem-certs.service
+Before=openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service console-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/nats-app.pid %t/nats-app.ctr-id
+# NATS checks every client certificate at http://<host>/ocsp. In the pod the host name leads to Dex,
+# so the request goes through the node Traefik as a proxy: 10.0.2.2 is the node loopback.
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/nats-app.pid \
+    --cidfile %t/nats-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openuem.pod-id --replace -d --name nats-app \
+    --env HTTP_PROXY=http://10.0.2.2:80 \
+    --volume ./certificates/nats/nats.cer:/etc/nats-certificates/nats.cer:ro,z \
+    --volume ./certificates/nats/nats.key:/etc/nats-certificates/nats.key:ro,z \
+    --volume ./certificates/ca/ca.cer:/etc/nats-certificates/ca.cer:ro,z \
+    --volume ./nats/nats.cfg:/etc/nats.cfg:ro,z \
+    --volume jetstream:/var/lib/jetstream/data:Z \
+    ${NATS_IMAGE} -c /etc/nats.cfg
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/nats-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/nats-app.ctr-id
+PIDFile=%t/nats-app.pid
+Type=forking
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target
