@@ -25,7 +25,7 @@ changed = [key for key in new if new[key] != old.get(key, "")]
 port = data.get("nats_port")
 if port is not None and str(port) != os.environ.get("NATS_PORT"):
     changed.append("NATS_PORT")
-if not changed:
+if not changed or om.is_unrouted_clone(om.own_route()):
     sys.exit(0)
 count = om.agents_count()
 if count == 0:

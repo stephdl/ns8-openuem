@@ -19,9 +19,11 @@ running = count is not None
 if count is None:
     count = om.saved_agents_count()
 route_missing = False
+unrouted_clone = False
 if host:
     route = om.own_route()
     route_missing = route is not None and not route
+    unrouted_clone = om.is_unrouted_clone(route)
 rdb = agent.redis_connect(use_replica=True)
 json.dump({
     "host": host,
@@ -38,6 +40,6 @@ json.dump({
     "smarthost_enabled": agent.get_smarthost_settings(rdb)["enabled"],
     "agents_count": count,
     "running": running,
-    "certs_locked": count > 0,
+    "certs_locked": count > 0 and not unrouted_clone,
     "route_missing": route_missing,
 }, fp=sys.stdout)

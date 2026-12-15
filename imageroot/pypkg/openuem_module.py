@@ -263,6 +263,15 @@ def own_route(suffix=""):
     return response["output"] or {}
 
 
+def is_unrouted_clone(route):
+    """True when this instance has no route and another instance routes its host, as after a clone.
+
+    Its agents table is a copy: those agents talk to the source, so the certificate lock does not apply.
+    """
+    import agent
+    return route == {} and agent.http_route_in_use(domain=os.environ.get("TRAEFIK_HOST", ""))
+
+
 def routes_allowed():
     """False when this instance has no route and another instance routes the host, as after a clone."""
     import agent

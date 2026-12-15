@@ -10,7 +10,7 @@ import shutil
 import openuem_module as om
 
 # 05validate_lock refused the change when agents are enrolled. Here, a change of the certificate
-# fields with no agent removes every certificate: the openuem-certs unit creates them again.
+# fields with no agent, or on a clone without route, removes every certificate: openuem-certs creates them again.
 values = om.cert_values()
 old = om.read_cert_signature()
 if om.certs_exist() and old and old != values:
