@@ -59,6 +59,8 @@ function Get-Bundle {
 }
 
 function Main {
+    $admin = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    if (-not $admin.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run PowerShell as administrator' }
     # Windows PowerShell 5.1 may still default to TLS 1.0, which Traefik refuses
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $bundle = Get-Bundle
@@ -71,9 +73,15 @@ function Main {
         $v = $bundle.version
         $setup = Join-Path $dir 'setup.exe'
         Invoke-WebRequest -UseBasicParsing -OutFile $setup "$Releases/v$v/openuem-agent_${v}_amd64.exe"
-        Start-Process -Wait -FilePath $setup -ArgumentList @(
-            "/server=$($bundle.server)", "/cacert=$dir\ca.cer", "/cert=$dir\agent.cer", "/key=$dir\agent.key",
-            "/sftpcert=$dir\sftp.cer", '/sftp=2022', '/vnc=1443', '/VERYSILENT')
+        # Start-Process joins the arguments with spaces and quotes nothing: a TEMP path with a space would split
+        $setupArgs = @(
+            "/server=$($bundle.server)", "/cacert=`"$dir\ca.cer`"", "/cert=`"$dir\agent.cer`"", "/key=`"$dir\agent.key`"",
+            "/sftpcert=`"$dir\sftp.cer`"", '/sftp=2022', '/vnc=1443', '/VERYSILENT')
+        $setupRun = Start-Process -Wait -PassThru -FilePath $setup -ArgumentList $setupArgs
+        if ($setupRun.ExitCode -ne 0) { throw "The agent installer failed with exit code $($setupRun.ExitCode)" }
+        if ((Get-Service openuem-agent -ErrorAction SilentlyContinue).Status -ne 'Running') {
+            throw 'The openuem-agent service is not running after the installation'
+        }
         Write-Host "OpenUEM agent enrolled into $($bundle.server)"
     }
     finally { Remove-Item -Recurse -Force $dir }
