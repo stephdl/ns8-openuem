@@ -37,9 +37,6 @@ FILES = {
 }
 
 
-# Tokens --------------------------------------------------------------------
-
-
 def _digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -84,9 +81,6 @@ def token_valid(token):
         return _digest(token) in table
 
 
-# Bundle served to the scripts ----------------------------------------------
-
-
 def nats_server(env):
     return f"{env['TRAEFIK_HOST']}:{env['NATS_PORT']}"
 
@@ -118,9 +112,6 @@ def bundle_json(env):
     """The same content for enroll.ps1: PowerShell reads JSON natively, not tar."""
     files = {name: base64.b64encode(content).decode() for name, content in read_files().items()}
     return json.dumps({"server": nats_server(env), "version": AGENT_VERSION, "files": files}).encode()
-
-
-# Commands shown in the UI --------------------------------------------------
 
 
 def script_ref():

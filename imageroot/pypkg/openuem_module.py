@@ -158,9 +158,6 @@ def certs_exist():
     return os.path.exists(os.path.join(CERTS_DIR, "ca", "ca.cer"))
 
 
-# Database ------------------------------------------------------------------
-
-
 def podman_exec(container, args, stdin=None, env=None, check=True, timeout=120):
     """Run a command in a container of the pod. Secret values go through an env file, never argv."""
     cmd = ["podman", "exec", "-i"]
@@ -214,9 +211,6 @@ def saved_agents_count():
         return int(os.environ.get("AGENTS_COUNT", "0"))
     except ValueError:
         return 0
-
-
-# Ports ---------------------------------------------------------------------
 
 
 def port_listening(port):
@@ -284,9 +278,6 @@ def routes_allowed():
     return True
 
 
-# Dex TLS -------------------------------------------------------------------
-
-
 def write_dex_tls(host):
     """Self-signed certificate of Dex for the host name. The console trusts it to reach the issuer.
 
@@ -329,8 +320,6 @@ def write_dex_tls(host):
     write_private(os.path.join(DEX_DIR, "trust", "dex.pem"), pem, 0o644)
     return True
 
-
-# Restore and clone -----------------------------------------------------------
 
 # Non-secret settings that restore and clone copy from the source environment
 RESTORED_ENV = ["TRAEFIK_HOST", "TRAEFIK_LETS_ENCRYPT", "NATS_PORT", "USER_DOMAIN", "ACCESS_GROUP", "MAIL_FROM",
