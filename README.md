@@ -14,3 +14,127 @@ add-module ghcr.io/stephdl/openuem:latest 1
 ```
 
 Then open the Settings page of the instance. The full documentation will follow.
+
+## Enroll agents
+
+Open the Agents page of the instance and show the install commands. Each command holds a token.
+The token enrolls up to 10 computers and expires after 24 hours. The script trades it for the
+agent certificates at `https://<host>/enroll/<token>`. The scripts live in `scripts/` of this repository.
+
+Run the Linux command as root. Run the Windows command in PowerShell as administrator.
+
+Then admit each new agent in the OpenUEM console, page Agents, menu `...`, Admit.
+Admission sends the agent the certificate that encrypts VNC. Without it, remote assistance stays off.
+
+## Remote assistance
+
+The admin browser connects straight to the agent at `wss://<computer>.<DNS domain>:1443/ws`.
+The DNS domain of the computers is a setting of the module. Empty, it is the console host without
+its first label: `uem.example.org` gives `example.org`. The name is also written in the certificate
+of the agent at admission: after a change, regenerate the certificates of the admitted agents in the console.
+
+So `<computer>.<DNS domain>` must resolve from the admin computer, port 1443 of the agent must be open,
+and the browser must trust the OpenUEM CA. Download it at `https://<host>/enroll/ca.cer` and import it
+in the browser. The console connects to the agent on port 2022 for SFTP.
+
+A VNC server must be installed on the computer:
+
+- Linux: x11vnc, installed with the agent package. A graphical session must be open.
+- Windows: TightVNC, UltraVNC or TigerVNC winvnc. OpenUEM recommends TightVNC, server only, not as a service:
+
+```powershell
+$msi = "$env:TEMP\tightvnc.msi"
+Invoke-WebRequest -UseBasicParsing -OutFile $msi 'https://www.tightvnc.com/download/2.8.85/tightvnc-2.8.85-gpl-setup-64bit.msi'
+$p = Start-Process msiexec -Wait -PassThru -ArgumentList "/i `"$msi`" /quiet /norestart ADDLOCAL=Server SERVER_REGISTER_AS_SERVICE=0"
+"msiexec exit code: $($p.ExitCode)"
+Restart-Service openuem-agent
+```
+
+`msiexec` with `/quiet` prints nothing, even when the file is missing: check the exit code, 0 means installed.
+The agent reports the VNC server at its next report, hence the restart.
+
+RustDesk needs the RustDesk client on the computer and the RustDesk settings of the organization in the console.
+
+## Troubleshooting
+
+The agent reports every 60 minutes. Restart it to force a report after a change.
+
+### On the NS8 node
+
+Replace `openuem1` with the instance name.
+
+List the agents and what they reported:
+
+```sh
+runagent -m openuem1 podman exec postgres-app psql -U openuem -d openuem -Atc \
+    "select hostname, agent_status, certificate_ready, vnc, vnc_proxy_port, sftp_port, ip from agents"
+```
+
+`certificate_ready` stays `f` until the agent is admitted and has sent a new report.
+
+Check the services and the configuration:
+
+```sh
+runagent -m openuem1 systemctl --user list-units --all "*.service"
+api-cli run module/openuem1/get-configuration
+```
+
+Read the logs of the instance:
+
+```sh
+journalctl _UID=$(id -u openuem1) --since -1h | grep -iE "error|cert"
+```
+
+Check the enrollment endpoint. A fake token must get 404:
+
+```sh
+curl -sk -o /dev/null -w "%{http_code}\n" https://<host>/enroll/AAAAAAAAAAAAAAAAAAAAAAAA
+```
+
+Check that the console reaches the SFTP port of an agent:
+
+```sh
+runagent -m openuem1 podman exec postgres-app bash -c "timeout 5 bash -c '</dev/tcp/<agent ip>/2022' && echo ok"
+```
+
+### On a Linux computer
+
+```sh
+systemctl status openuem-agent openuem-agent-updater
+journalctl -u openuem-agent --since -1h
+ls /etc/openuem-agent/certificates
+grep -E "NATSServers|VNCProxyPort|SFTPPort" /etc/openuem-agent/openuem.ini
+ss -ltnp | grep openuem-agent
+firewall-cmd --list-ports
+systemctl restart openuem-agent
+```
+
+`server.cer` and `server.key` show up in `certificates/` after the admission.
+The VNC proxy listens on 1443 only while a session is open. SFTP listens on 2022 all the time.
+
+If the agent fails with `status=216/GROUP`, the group is missing. The RPM does not create it:
+
+```sh
+groupadd -r openuem-agent
+chgrp -R openuem-agent /etc/openuem-agent
+systemctl restart openuem-agent openuem-agent-updater
+```
+
+### On a Windows computer
+
+Run PowerShell as administrator. Without it, the certificates folder and the service return access denied.
+
+```powershell
+Get-Service *openuem*
+Get-ChildItem 'C:\Program Files\OpenUEM Agent\certificates' | Select-Object Name
+Restart-Service openuem-agent
+```
+
+From the admin computer, check that the VNC proxy port of the agent is reachable during a session:
+
+```powershell
+Test-NetConnection <agent hostname> -Port 1443
+```
+
+If the enrollment fails with "the underlying connection was closed", the command downloads an old
+`enroll.ps1`. Update the instance and show the commands again.
