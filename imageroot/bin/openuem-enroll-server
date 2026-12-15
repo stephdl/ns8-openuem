@@ -6,7 +6,8 @@
 #
 
 # Trades an enrollment token for the agent certificates. Traefik routes https://<host>/enroll here
-# and strips the prefix: GET /<token> returns a tar.gz, GET /<token>?format=json returns JSON.
+# and strips the prefix: GET /<token> returns a tar.gz, GET /<token>?format=json returns JSON,
+# GET /ca.cer returns the public CA certificate.
 
 import http.server
 import os
@@ -33,6 +34,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urllib.parse.urlsplit(self.path)
+        # Public: the admin browser must trust this CA to open the VNC proxy of an agent
+        if url.path == "/ca.cer":
+            with open(os.path.join(om.CERTS_DIR, openuem_enroll.FILES["ca.cer"]), "rb") as f:
+                self.reply(200, f.read(), "application/x-x509-ca-cert")
+            return
         match = TOKEN.match(url.path)
         # One answer for every refusal: it tells nothing about why the token failed
         if not match or not openuem_enroll.use_token(match.group(1)):

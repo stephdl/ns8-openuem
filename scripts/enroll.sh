@@ -45,14 +45,29 @@ install_agent() {
     fi
 }
 
-set_nats_server() {
+# Set key in [section] of the agent ini. With --default, keep a value already there.
+set_ini() {
     ini=$CONF/openuem.ini
     touch "$ini"
-    grep -q '^\[NATS\]' "$ini" || printf '\n[NATS]\n' >> "$ini"
-    if grep -q '^NATSServers' "$ini"; then
-        sed -i "s|^NATSServers.*|NATSServers = $1|" "$ini"
+    if [ "$1" = --default ]; then
+        shift
+        grep -q "^$2 *= *[^ ]" "$ini" && return 0
+    fi
+    grep -q "^\[$1\]" "$ini" || printf '\n[%s]\n' "$1" >> "$ini"
+    if grep -q "^$2 *=" "$ini"; then
+        sed -i "s|^$2 *=.*|$2 = $3|" "$ini"
     else
-        sed -i "s|^\[NATS\]\$|[NATS]\nNATSServers = $1|" "$ini"
+        sed -i "s|^\[$1\]\$|[$1]\n$2 = $3|" "$ini"
+    fi
+}
+
+# The admin browser opens the VNC proxy directly and the console opens SFTP: both must pass the firewall
+open_firewall() {
+    if command -v firewall-cmd >/dev/null && firewall-cmd -q --state 2>/dev/null; then
+        for port in "$@"; do firewall-cmd -q --permanent --add-port="$port/tcp"; done
+        firewall-cmd -q --reload
+    elif command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
+        for port in "$@"; do ufw allow "$port/tcp" >/dev/null; done
     fi
 }
 
@@ -84,8 +99,12 @@ main() {
     for f in ca.cer sftp.cer agent.cer agent.key; do
         install -m 0600 "$tmp/bundle/$f" "$CONF/certificates/$f"
     done
-    set_nats_server "$(cat "$tmp/bundle/server")"
+    set_ini NATS NATSServers "$(cat "$tmp/bundle/server")"
+    # Same ports as the Windows installer. The Linux package leaves them empty: no VNC proxy and no SFTP
+    set_ini --default Agent VNCProxyPort 1443
+    set_ini --default Agent SFTPPort 2022
     chgrp -R "$GROUP" "$CONF"
+    open_firewall "$(sed -n 's/^VNCProxyPort *= *//p' "$CONF/openuem.ini")" "$(sed -n 's/^SFTPPort *= *//p' "$CONF/openuem.ini")"
 
     systemctl enable openuem-agent openuem-agent-updater
     systemctl restart openuem-agent openuem-agent-updater

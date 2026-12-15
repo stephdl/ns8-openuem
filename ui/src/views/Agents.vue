@@ -84,6 +84,15 @@
           />
           <p class="intro">{{ $t("agents.install_description") }}</p>
           <p class="intro">{{ $t("agents.manage_description") }}</p>
+          <p class="intro">
+            {{ $t("agents.remote_assistance_description") }}
+            <cv-link
+              v-if="isConfigured"
+              :href="`https://${host}/enroll/ca.cer`"
+              target="_blank"
+              >{{ $t("agents.download_ca") }}</cv-link
+            >
+          </p>
           <NsButton
             v-if="!enrollment"
             kind="secondary"

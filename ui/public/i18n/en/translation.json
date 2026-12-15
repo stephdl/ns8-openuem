@@ -68,6 +68,8 @@
     "install_title": "Install an agent",
     "install_description": "Run the command of your system on each computer you want to manage. The agent connects to the NATS address above and enrolls itself.",
     "manage_description": "Once enrolled, the computers show up in the OpenUEM console. Use the console to see the inventory and to manage the agents.",
+    "remote_assistance_description": "Remote assistance needs two steps. Admit each new agent in the console: it then receives the certificate that encrypts VNC. Import the CA certificate in your browser: it connects to port 1443 of the computer.",
+    "download_ca": "Download the CA certificate",
     "not_configured": "The module is not configured yet. Set the host name in the settings first.",
     "show_commands": "Show the install commands",
     "hide_commands": "Hide the commands",

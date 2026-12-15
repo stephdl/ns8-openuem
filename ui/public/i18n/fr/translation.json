@@ -68,6 +68,8 @@
     "install_title": "Installer un agent",
     "install_description": "Lancez la commande de votre système sur chaque ordinateur à gérer. L'agent se connecte à l'adresse NATS ci-dessus et s'enrôle tout seul.",
     "manage_description": "Une fois enrôlés, les ordinateurs apparaissent dans la console OpenUEM. Utilisez la console pour voir l'inventaire et gérer les agents.",
+    "remote_assistance_description": "L'assistance à distance demande deux étapes. Admettez chaque nouvel agent dans la console : il reçoit alors le certificat qui chiffre VNC. Importez le certificat de l'autorité dans votre navigateur : il se connecte au port 1443 de l'ordinateur.",
+    "download_ca": "Télécharger le certificat de l'autorité",
     "not_configured": "Le module n'est pas encore configuré. Définissez d'abord le nom d'hôte dans les paramètres.",
     "show_commands": "Afficher les commandes d'installation",
     "hide_commands": "Masquer les commandes",
