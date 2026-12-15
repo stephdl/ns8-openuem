@@ -34,8 +34,8 @@ its first label: `uem.example.org` gives `example.org`. The name is also written
 of the agent at admission: after a change, regenerate the certificates of the admitted agents in the console.
 
 So `<computer>.<DNS domain>` must resolve from the admin computer, port 1443 of the agent must be open,
-and the browser must trust the OpenUEM CA. Download it at `https://<host>/enroll/ca.cer` and import it
-in the browser. The console connects to the agent on port 2022 for SFTP.
+and the browser must accept the certificate of the computer, signed by the OpenUEM CA
+(`https://<host>/enroll/ca.cer`), see below. The console connects to the agent on port 2022 for SFTP.
 
 A VNC server must be installed on the computer:
 
@@ -54,6 +54,33 @@ Restart-Service openuem-agent
 The agent reports the VNC server at its next report, hence the restart.
 
 RustDesk needs the RustDesk client on the computer and the RustDesk settings of the organization in the console.
+
+The browser opens the VNC proxy over a websocket. A websocket shows no certificate warning: when the browser
+does not trust the certificate of the computer, it drops the connection without a word.
+
+The quick way: open `https://<computer>.<DNS domain>:1443/` once and accept the certificate. The browser
+reuses that exception for the websocket. It is lost when the browser restarts, and it is needed per computer.
+
+The lasting way: import the OpenUEM CA once. On Linux, Chrome reads the user CA store of NSS
+(`certutil` is in `nss-tools` or `libnss3-tools`):
+
+```sh
+curl -sk -o /tmp/openuem-ca.cer https://<host>/enroll/ca.cer
+certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "OpenUEM CA <host>" -i /tmp/openuem-ca.cer
+```
+
+Firefox has its own store: Settings, Privacy and Security, Certificates, Authorities, Import, and check
+"Trust this CA to identify websites".
+
+On Windows, after downloading the file from the Agents page:
+
+```powershell
+Import-Certificate -FilePath .\ca.cer -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+Restart the browser after the import.
+
+Each click on Connect creates a new PIN on the computer. Type the PIN shown after the last click.
 
 ## Troubleshooting
 
@@ -138,3 +165,25 @@ Test-NetConnection <agent hostname> -Port 1443
 
 If the enrollment fails with "the underlying connection was closed", the command downloads an old
 `enroll.ps1`. Update the instance and show the commands again.
+
+If VNC fails with "Wrong authentication or server could not be reached" even with a fresh PIN, a
+`tvnserver` from an earlier session may still run with the old password. The agent does not always stop it.
+Check the start time, stop it, then click Connect again:
+
+```powershell
+Get-Process tvnserver | Select-Object Id, StartTime
+Stop-Process -Name tvnserver -Force
+```
+
+### In the browser of the admin
+
+Open `https://<computer>.<DNS domain>:1443/` in the browser that opens the console.
+A page with `{"message":"Not Found"}` and no certificate warning means the name resolves and the CA is trusted.
+A certificate warning means the CA is not imported: accept it there for this session, or import the CA.
+A name or connection error means DNS or the firewall.
+
+A Linux computer may report its full name, for example `PC1.EXAMPLE.ORG`. The console then adds the DNS
+domain again and opens `pc1.example.org.example.org`. Give the computer a short hostname, or add that name to DNS.
+
+A wildcard DNS record, such as `*.example.org`, answers for every computer with the same address.
+Add a record per computer, or an `/etc/hosts` line on the admin computer.
