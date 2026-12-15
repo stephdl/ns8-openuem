@@ -15,24 +15,44 @@ param(
 $ErrorActionPreference = 'Stop'
 $Releases = 'https://github.com/open-uem/openuem-agent/releases/download'
 
+# Compiled, not a script block: .NET runs the TLS callback on a thread without a PowerShell runspace,
+# where a script block fails and the request dies with "the underlying connection was closed"
+$PinSource = @'
+using System;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+public static class OpenUemPin {
+    public static string Hash;
+    public static bool Check(object sender, X509Certificate cert, X509Chain chain, SslPolicyErrors errors) {
+        using (SHA256 sha = SHA256.Create()) {
+            return BitConverter.ToString(sha.ComputeHash(cert.GetRawCertData())).Replace("-", "") == Hash;
+        }
+    }
+}
+'@
+
 function Get-Bundle {
     if (-not $env:OPENUEM_TOKEN) { throw 'OPENUEM_TOKEN is not set' }
-    $url = "https://$Server/enroll/$($env:OPENUEM_TOKEN)?format=json"
-    if (-not $CertHash) { return Invoke-RestMethod -UseBasicParsing $url }
-    # A self-signed console certificate is trusted through its pinned hash, never skipped blindly
-    $previous = [Net.ServicePointManager]::ServerCertificateValidationCallback
-    $pin = $CertHash.ToUpper()
-    [Net.ServicePointManager]::ServerCertificateValidationCallback = {
-        param($sender, $cert, $chain, $errors)
-        $sha = [Security.Cryptography.SHA256]::Create()
-        ([BitConverter]::ToString($sha.ComputeHash($cert.GetRawCertData())) -replace '-', '') -eq $pin
-    }.GetNewClosure()
-    try { return Invoke-RestMethod -UseBasicParsing $url }
-    finally { [Net.ServicePointManager]::ServerCertificateValidationCallback = $previous }
+    $request = [Net.HttpWebRequest]::Create("https://$Server/enroll/$($env:OPENUEM_TOKEN)?format=json")
+    if ($CertHash) {
+        # A self-signed console certificate is trusted through its pinned hash, never skipped blindly
+        if (-not ('OpenUemPin' -as [type])) { Add-Type -TypeDefinition $PinSource }
+        [OpenUemPin]::Hash = $CertHash.ToUpper()
+        $request.ServerCertificateValidationCallback = [Delegate]::CreateDelegate(
+            [Net.Security.RemoteCertificateValidationCallback], [OpenUemPin].GetMethod('Check'))
+    }
+    $response = $request.GetResponse()
+    try {
+        $reader = New-Object IO.StreamReader($response.GetResponseStream())
+        return $reader.ReadToEnd() | ConvertFrom-Json
+    }
+    finally { $response.Close() }
 }
 
 function Main {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    # Windows PowerShell 5.1 may still default to TLS 1.0, which Traefik refuses
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $bundle = Get-Bundle
     $dir = Join-Path $env:TEMP 'openuem-enroll'
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
