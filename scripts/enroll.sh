@@ -86,7 +86,15 @@ main() {
 
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
-    fetch_bundle "$tmp/bundle.tgz" || die "the token was refused or $server is not reachable"
+    rc=0
+    fetch_bundle "$tmp/bundle.tgz" || rc=$?
+    case $rc in
+        0) ;;
+        # The pin is taken when the commands are shown: a restart of Traefik or a new Let's Encrypt certificate changes it
+        90) die "the certificate of $server changed since the commands were shown: show the commands again" ;;
+        22) die "the token was refused: it expired, was used up, or the certificates are not ready" ;;
+        *) die "$server is not reachable (curl exit code $rc)" ;;
+    esac
     mkdir "$tmp/bundle"
     tar -xzf "$tmp/bundle.tgz" -C "$tmp/bundle"
     version=$(cat "$tmp/bundle/version")

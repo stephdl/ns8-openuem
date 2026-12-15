@@ -78,9 +78,10 @@ def use_token(token):
     return True
 
 
-def revoke_tokens():
+def token_valid(token):
+    """True when the token can still be used. It spends nothing."""
     with _tokens() as table:
-        table.clear()
+        return _digest(token) in table
 
 
 # Bundle served to the scripts ----------------------------------------------
@@ -162,12 +163,14 @@ def enrollment(max_uses=DEFAULT_MAX_USES):
     token, expires = create_token(max_uses)
     ref = script_ref()
     shell = (f"curl -fsSL {SCRIPTS}/{ref}/scripts/enroll.sh"
-             f" | sudo OPENUEM_TOKEN='{token}' sh -s -- --server {host}")
+             f" | OPENUEM_TOKEN='{token}' sh -s -- --server {host}")
     ps_args = f"-Server '{host}'"
     if pins:
         shell += f" --pin '{pins['spki']}'"
         ps_args += f" -CertHash '{pins['cert']}'"
-    powershell = (f"& {{ $env:OPENUEM_TOKEN='{token}'; try {{ & ([scriptblock]::Create((irm {SCRIPTS}/{ref}/scripts/enroll.ps1)))"
+    # TLS 1.2 before irm: Windows PowerShell 5.1 may still default to TLS 1.0, which GitHub refuses
+    powershell = (f"& {{ [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072;"
+                  f" $env:OPENUEM_TOKEN='{token}'; try {{ & ([scriptblock]::Create((irm {SCRIPTS}/{ref}/scripts/enroll.ps1)))"
                   f" {ps_args} }} finally {{ Remove-Item Env:OPENUEM_TOKEN -EA SilentlyContinue }} }}")
     return {
         "nats_server": nats_server(os.environ),

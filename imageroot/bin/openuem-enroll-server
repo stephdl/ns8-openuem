@@ -35,21 +35,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlsplit(self.path)
         # Public: the admin browser must trust this CA to open the VNC proxy of an agent
-        if url.path == "/ca.cer":
-            with open(os.path.join(om.CERTS_DIR, openuem_enroll.FILES["ca.cer"]), "rb") as f:
-                self.reply(200, f.read(), "application/x-x509-ca-cert")
+        try:
+            if url.path == "/ca.cer":
+                with open(os.path.join(om.CERTS_DIR, openuem_enroll.FILES["ca.cer"]), "rb") as f:
+                    self.reply(200, f.read(), "application/x-x509-ca-cert")
+                return
+            match = TOKEN.match(url.path)
+            # One answer for every refusal: it tells nothing about why the token failed
+            if not match or not openuem_enroll.token_valid(match.group(1)):
+                self.reply(404, b"unknown or expired token\n")
+                return
+            # The host and the NATS port change with configure-module: read them at each request
+            env = om.read_env("environment")
+            if urllib.parse.parse_qs(url.query).get("format") == ["json"]:
+                body, ctype = openuem_enroll.bundle_json(env), "application/json"
+            else:
+                body, ctype = openuem_enroll.bundle_tar(env), "application/gzip"
+        except OSError:
+            # Certificates not created yet: the script reports a clear HTTP error and the token keeps its use
+            self.reply(503, b"certificates not ready\n")
             return
-        match = TOKEN.match(url.path)
-        # One answer for every refusal: it tells nothing about why the token failed
-        if not match or not openuem_enroll.use_token(match.group(1)):
+        # Spent only now: a failure above keeps the use for the next attempt
+        if not openuem_enroll.use_token(match.group(1)):
             self.reply(404, b"unknown or expired token\n")
             return
-        # The host and the NATS port change with configure-module: read them at each request
-        env = om.read_env("environment")
-        if urllib.parse.parse_qs(url.query).get("format") == ["json"]:
-            self.reply(200, openuem_enroll.bundle_json(env), "application/json")
-        else:
-            self.reply(200, openuem_enroll.bundle_tar(env), "application/gzip")
+        self.reply(200, body, ctype)
 
     def log_message(self, fmt, *args):
         # The path holds the token: log the client and the status only

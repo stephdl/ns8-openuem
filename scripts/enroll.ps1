@@ -42,7 +42,15 @@ function Get-Bundle {
         $request.ServerCertificateValidationCallback = [Delegate]::CreateDelegate(
             [Net.Security.RemoteCertificateValidationCallback], [OpenUemPin].GetMethod('Check'))
     }
-    $response = $request.GetResponse()
+    try { $response = $request.GetResponse() }
+    catch [Net.WebException] {
+        # The pin is taken when the commands are shown: a restart of Traefik or a new Let's Encrypt certificate changes it
+        if ($_.Exception.Status -eq [Net.WebExceptionStatus]::TrustFailure) {
+            throw "The certificate of $Server changed since the commands were shown: show the commands again"
+        }
+        if ($_.Exception.Response) { throw 'The token was refused: it expired, was used up, or the certificates are not ready' }
+        throw
+    }
     try {
         $reader = New-Object IO.StreamReader($response.GetResponseStream())
         return $reader.ReadToEnd() | ConvertFrom-Json
