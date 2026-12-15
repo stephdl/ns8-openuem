@@ -106,7 +106,7 @@
           <NsInlineNotification
             v-if="error.getEnrollment"
             kind="error"
-            :title="$t('action.get-agent-enrollment')"
+            :title="$t('action.create-agent-enrollment')"
             :description="error.getEnrollment"
             :showCloseButton="false"
             class="wide"
@@ -283,7 +283,7 @@ export default {
         this.loading.getEnrollment = false;
       };
       this.runModuleTask({
-        action: "get-agent-enrollment",
+        action: "create-agent-enrollment",
         completed: (output) => {
           this.enrollment = output;
           this.loading.getEnrollment = false;

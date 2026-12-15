@@ -1,7 +1,7 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "get-agent-enrollment input",
-    "$id": "http://schema.nethserver.org/openuem/get-agent-enrollment-input.json",
+    "title": "create-agent-enrollment input",
+    "$id": "http://schema.nethserver.org/openuem/create-agent-enrollment-input.json",
     "description": "Create an enrollment token valid 24 hours and return the commands that use it",
     "examples": [{}, {"max_uses": 50}],
     "type": ["object", "null"],

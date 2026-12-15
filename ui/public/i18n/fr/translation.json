@@ -12,7 +12,7 @@
     "get-status": "Lire l'état",
     "get-configuration": "Lire la configuration",
     "configure-module": "Configurer le module",
-    "get-agent-enrollment": "Lire les commandes d'enrôlement des agents",
+    "create-agent-enrollment": "Créer les commandes d'enrôlement des agents",
     "list-domain-groups": "Lister les groupes du domaine utilisateur",
     "list-backup-repositories": "Lister les dépôts de sauvegarde",
     "list-backups": "Lister les sauvegardes",

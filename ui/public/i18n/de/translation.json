@@ -12,7 +12,7 @@
     "get-status": "Status abrufen",
     "get-configuration": "Konfiguration abrufen",
     "configure-module": "Modul konfigurieren",
-    "get-agent-enrollment": "Registrierungsbefehle der Agenten abrufen",
+    "create-agent-enrollment": "Registrierungsbefehle der Agenten erstellen",
     "list-domain-groups": "Gruppen der Benutzerdomäne auflisten",
     "list-backup-repositories": "Backup-Repositories auflisten",
     "list-backups": "Backups auflisten",

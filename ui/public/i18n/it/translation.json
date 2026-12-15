@@ -12,7 +12,7 @@
     "get-status": "Leggi lo stato",
     "get-configuration": "Leggi la configurazione",
     "configure-module": "Configura il modulo",
-    "get-agent-enrollment": "Leggi i comandi di registrazione degli agenti",
+    "create-agent-enrollment": "Crea i comandi di registrazione degli agenti",
     "list-domain-groups": "Elenca i gruppi del dominio utenti",
     "list-backup-repositories": "Elenca i repository di backup",
     "list-backups": "Elenca i backup",

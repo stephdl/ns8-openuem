@@ -12,7 +12,7 @@
     "get-status": "Lortu egoera",
     "get-configuration": "Lortu konfigurazioa",
     "configure-module": "Konfiguratu modulua",
-    "get-agent-enrollment": "Lortu agenteen erregistro-komandoak",
+    "create-agent-enrollment": "Sortu agenteen erregistro-komandoak",
     "list-domain-groups": "Zerrendatu erabiltzaile-domeinuaren taldeak",
     "list-backup-repositories": "Zerrendatu babeskopia-biltegiak",
     "list-backups": "Zerrendatu babeskopiak",

@@ -12,7 +12,7 @@
     "get-status": "Get status",
     "get-configuration": "Get configuration",
     "configure-module": "Configure module",
-    "get-agent-enrollment": "Get the agent enrollment commands",
+    "create-agent-enrollment": "Create the agent enrollment commands",
     "list-domain-groups": "List the groups of the user domain",
     "list-backup-repositories": "List backup repositories",
     "list-backups": "List backups",
