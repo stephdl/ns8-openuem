@@ -156,7 +156,7 @@
     "port_in_use": "Ataka hau dagoeneko erabiltzen ari da nodoan",
     "org_name_required": "Erakundea beharrezkoa da",
     "org_country_required": "Herrialdea beharrezkoa da",
-    "forbidden_characters": "Karaktere hauek ez daude baimenduta: , \" \\ = + < > ; #",
+    "forbidden_characters": "Karaktere hauek ez daude baimenduta: , \" ' \\ = + < > ; #",
     "user_domain_not_found": "Erabiltzaile-domeinua ez da aurkitu",
     "access_group_required": "Aukeratu sarbide-taldea",
     "access_group_not_found": "Taldea ez da domeinu honetan aurkitu",

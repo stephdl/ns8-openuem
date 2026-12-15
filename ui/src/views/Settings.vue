@@ -348,7 +348,7 @@ import ModuleTask from "@/mixins/moduleTask";
 import { passwordError } from "@/lib/password";
 
 // Same characters the backend refuses in the certificate fields
-const DN_FORBIDDEN = /[,"\\=+<>;#]/;
+const DN_FORBIDDEN = /[,"'\\=+<>;#]/;
 const NO_DOMAIN = "-";
 
 export default {

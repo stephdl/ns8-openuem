@@ -156,7 +156,7 @@
     "port_in_use": "This port is already in use on the node",
     "org_name_required": "Organization is required",
     "org_country_required": "Country is required",
-    "forbidden_characters": "These characters are not allowed: , \" \\ = + < > ; #",
+    "forbidden_characters": "These characters are not allowed: , \" ' \\ = + < > ; #",
     "user_domain_not_found": "User domain not found",
     "access_group_required": "Choose the access group",
     "access_group_not_found": "Group not found in this domain",

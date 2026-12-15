@@ -156,7 +156,7 @@
     "port_in_use": "Dieser Port ist auf dem Knoten bereits belegt",
     "org_name_required": "Organisation ist erforderlich",
     "org_country_required": "Land ist erforderlich",
-    "forbidden_characters": "Diese Zeichen sind nicht erlaubt: , \" \\ = + < > ; #",
+    "forbidden_characters": "Diese Zeichen sind nicht erlaubt: , \" ' \\ = + < > ; #",
     "user_domain_not_found": "Benutzerdomäne nicht gefunden",
     "access_group_required": "Wählen Sie die Zugriffsgruppe",
     "access_group_not_found": "Gruppe in dieser Domäne nicht gefunden",

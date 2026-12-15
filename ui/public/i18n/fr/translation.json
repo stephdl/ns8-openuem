@@ -156,7 +156,7 @@
     "port_in_use": "Ce port est déjà utilisé sur le nœud",
     "org_name_required": "L'organisation est obligatoire",
     "org_country_required": "Le pays est obligatoire",
-    "forbidden_characters": "Ces caractères ne sont pas autorisés : , \" \\ = + < > ; #",
+    "forbidden_characters": "Ces caractères ne sont pas autorisés : , \" ' \\ = + < > ; #",
     "user_domain_not_found": "Domaine utilisateur introuvable",
     "access_group_required": "Choisissez le groupe d'accès",
     "access_group_not_found": "Groupe introuvable dans ce domaine",
