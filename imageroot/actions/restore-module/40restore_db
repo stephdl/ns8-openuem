@@ -12,7 +12,12 @@ set -e
 exec 1>&2
 
 if [[ ! -f openuem.pg_dump ]]; then
-    echo "openuem.pg_dump not found: the database starts empty"
+    if [[ -d certificates ]]; then
+        # Certificates without their database would lose every enrolled agent
+        echo "openuem.pg_dump not found in a backup with certificates"
+        exit 1
+    fi
+    echo "openuem.pg_dump not found: the module was never configured, the database starts empty"
     exit 0
 fi
 
