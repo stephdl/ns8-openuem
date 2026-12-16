@@ -83,16 +83,6 @@
             class="wide"
           />
           <p class="intro">{{ $t("agents.install_description") }}</p>
-          <p class="intro">{{ $t("agents.manage_description") }}</p>
-          <p class="intro">
-            {{ $t("agents.remote_assistance_description") }}
-            <cv-link
-              v-if="isConfigured"
-              :href="`https://${host}/enroll/ca.cer`"
-              target="_blank"
-              >{{ $t("agents.download_ca") }}</cv-link
-            >
-          </p>
           <NsButton
             v-if="!enrollment"
             kind="secondary"
@@ -160,6 +150,25 @@
               {{ $t("agents.hide_commands") }}
             </NsButton>
           </template>
+        </cv-tile>
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column class="page-subtitle">
+        <h4>{{ $t("agents.remote_title") }}</h4>
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <cv-tile light>
+          <p class="intro">{{ $t("agents.remote_admit") }}</p>
+          <p class="intro">{{ $t("agents.remote_browser") }}</p>
+          <cv-link
+            v-if="isConfigured"
+            :href="`https://${host}/enroll/ca.cer`"
+            target="_blank"
+            >{{ $t("agents.download_ca") }}</cv-link
+          >
         </cv-tile>
       </cv-column>
     </cv-row>

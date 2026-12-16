@@ -14,6 +14,7 @@ import openuem_module as om
 agent.set_weight(os.path.basename(__file__), 0)
 
 # The host, the organization and the NATS port are written in the agent certificates and settings.
+# The domain of the computers is written in the certificate of each agent.
 # Once an agent is enrolled they are read-only: changing them would cut every agent.
 data = om.configure_request()
 if not om.certs_exist():
@@ -25,6 +26,9 @@ changed = [key for key in new if new[key] != old.get(key, "")]
 port = data.get("nats_port")
 if port is not None and str(port) != os.environ.get("NATS_PORT"):
     changed.append("NATS_PORT")
+domain = data.get("agents_domain")
+if domain is not None and domain != os.environ.get("AGENTS_DOMAIN", ""):
+    changed.append("AGENTS_DOMAIN")
 if not changed or om.is_unrouted_clone(om.own_route()):
     sys.exit(0)
 count = om.agents_count()
@@ -33,7 +37,7 @@ if count == 0:
 # A wrong count would remove the CA of enrolled agents: refuse while the database does not answer
 error = "locked_by_agents" if count else "agents_count_unknown"
 fields = {v: k for k, v in om.CERT_FIELDS.items()}
-fields.update({"TRAEFIK_HOST": "host", "NATS_PORT": "nats_port"})
+fields.update({"TRAEFIK_HOST": "host", "NATS_PORT": "nats_port", "AGENTS_DOMAIN": "agents_domain"})
 agent.set_status("validation-failed")
 json.dump([{"field": fields[key], "parameter": fields[key], "value": "", "error": error} for key in changed],
           fp=sys.stdout)
