@@ -25,16 +25,13 @@
           <cv-form @submit.prevent="configureModule">
             <!-- console -->
             <h4 class="section-title">{{ $t("settings.console_title") }}</h4>
-            <NsInlineNotification
-              kind="info"
-              :description="
+            <p class="section-description maxwidth">
+              {{
                 isConfigured
-                  ? $t('settings.console_description')
-                  : $t('settings.console_description_first')
-              "
-              :showCloseButton="false"
-              class="maxwidth"
-            />
+                  ? $t("settings.console_description")
+                  : $t("settings.console_description_first")
+              }}
+            </p>
             <NsInlineNotification
               v-if="routeMissing && isConfigured && !loading.getConfiguration"
               kind="warning"
@@ -43,14 +40,26 @@
               :showCloseButton="false"
               class="maxwidth"
             />
+            <NsInlineNotification
+              v-if="certsLocked"
+              kind="warning"
+              :title="$t('settings.certs_locked_title')"
+              :description="
+                $tc('settings.certs_locked_description', agentsCount, {
+                  count: agentsCount,
+                })
+              "
+              :showCloseButton="false"
+              class="maxwidth"
+            />
             <NsTextInput
               :label="$t('settings.host')"
               placeholder="openuem.example.org"
               v-model.trim="host"
-              class="mg-bottom maxwidth"
               :helper-text="$t('settings.host_helper')"
               :invalid-message="$t(error.host)"
               :disabled="stillLoading || certsLocked"
+              class="mg-bottom maxwidth"
               ref="host"
             />
             <NsToggle
@@ -78,115 +87,15 @@
               }}</template>
             </NsToggle>
 
-            <!-- agents and certificates -->
-            <h4 class="section-title">{{ $t("settings.agents_title") }}</h4>
-            <NsInlineNotification
-              v-if="certsLocked"
-              kind="warning"
-              :title="$t('settings.certs_locked_title')"
-              :description="
-                $tc('settings.certs_locked_description', agentsCount, {
-                  count: agentsCount,
-                })
-              "
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-            <NsInlineNotification
-              v-else
-              kind="info"
-              :description="
-                isConfigured
-                  ? $t('settings.agents_description_configured')
-                  : $t('settings.agents_description')
-              "
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-            <NsTextInput
-              type="number"
-              min="1024"
-              max="65535"
-              v-model.number="natsPort"
-              :label="$t('settings.nats_port')"
-              :helper-text="$t('settings.nats_port_helper')"
-              :invalid-message="$t(error.nats_port)"
-              :disabled="stillLoading || certsLocked"
-              class="mg-bottom maxwidth"
-              ref="nats_port"
-            />
-            <NsTextInput
-              :label="$t('settings.org_name')"
-              v-model.trim="orgName"
-              :invalid-message="$t(error.org_name)"
-              :disabled="stillLoading || certsLocked"
-              class="mg-bottom maxwidth"
-              ref="org_name"
-            />
-            <NsTextInput
-              :label="$t('settings.org_country')"
-              :helper-text="$t('settings.org_country_helper')"
-              placeholder="FR"
-              maxlength="2"
-              v-model.trim="orgCountry"
-              :invalid-message="$t(error.org_country)"
-              :disabled="stillLoading || certsLocked"
-              class="mg-bottom maxwidth"
-              ref="org_country"
-            />
-            <NsTextInput
-              :label="$t('settings.org_province')"
-              v-model.trim="orgProvince"
-              :invalid-message="$t(error.org_province)"
-              :disabled="stillLoading || certsLocked"
-              class="mg-bottom maxwidth"
-              ref="org_province"
-            />
-            <NsTextInput
-              :label="$t('settings.org_locality')"
-              v-model.trim="orgLocality"
-              :invalid-message="$t(error.org_locality)"
-              :disabled="stillLoading || certsLocked"
-              class="mg-bottom maxwidth"
-              ref="org_locality"
-            />
-            <NsTextInput
-              :label="$t('settings.org_address')"
-              v-model.trim="orgAddress"
-              :invalid-message="$t(error.org_address)"
-              :disabled="stillLoading || certsLocked"
-              class="mg-bottom maxwidth"
-              ref="org_address"
-            />
-            <NsTextInput
-              :label="$t('settings.agents_domain')"
-              v-model.trim="agentsDomain"
-              :placeholder="agentsDomainDefault"
-              :helper-text="
-                $t('settings.agents_domain_helper', {
-                  domain: agentsDomain || agentsDomainDefault || 'example.org',
-                })
-              "
-              :invalid-message="$t(error.agents_domain)"
-              :disabled="stillLoading"
-              class="mg-bottom maxwidth"
-              ref="agents_domain"
-            />
-
             <!-- administrator -->
             <h4 class="section-title">{{ $t("settings.admin_title") }}</h4>
-            <NsInlineNotification
-              kind="info"
-              :description="$t('settings.admin_description')"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-            <NsTextInput
-              value="openuem"
-              :label="$t('settings.admin_user')"
-              disabled
-              class="mg-bottom maxwidth"
-            />
+            <i18n
+              path="settings.admin_description"
+              tag="p"
+              class="section-description maxwidth"
+            >
+              <template #account><strong>openuem</strong></template>
+            </i18n>
             <NsToggle
               v-if="adminPasswordSet"
               key="changeAdminPassword"
@@ -228,12 +137,9 @@
 
             <!-- single sign-on -->
             <h4 class="section-title">{{ $t("settings.sso_title") }}</h4>
-            <NsInlineNotification
-              kind="info"
-              :description="$t('settings.sso_description')"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
+            <p class="section-description maxwidth">
+              {{ $t("settings.sso_description") }}
+            </p>
             <NsInlineNotification
               v-if="!userDomains.length && !loading.getConfiguration"
               kind="info"
@@ -283,12 +189,9 @@
             <h4 class="section-title">
               {{ $t("settings.notifications_title") }}
             </h4>
-            <NsInlineNotification
-              kind="info"
-              :description="$t('settings.notifications_description')"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
+            <p class="section-description maxwidth">
+              {{ $t("settings.notifications_description") }}
+            </p>
             <NsInlineNotification
               v-if="!smarthostEnabled && !loading.getConfiguration"
               kind="warning"
@@ -309,6 +212,83 @@
               class="mg-bottom maxwidth"
               ref="mail_from"
             />
+
+            <!-- advanced: values written in the agent certificates -->
+            <cv-accordion
+              class="mg-bottom maxwidth"
+              @change="isAdvancedOpen = $event.state[0]"
+            >
+              <cv-accordion-item :open="isAdvancedOpen">
+                <template slot="title">{{
+                  $t("settings.advanced_title")
+                }}</template>
+                <template slot="content">
+                  <p class="section-description">
+                    {{ $t("settings.advanced_description") }}
+                  </p>
+                  <div v-if="certsLocked" class="locked-values">
+                    <div
+                      v-for="item in lockedValues"
+                      :key="item.label"
+                      class="locked-value"
+                    >
+                      <span class="locked-label">{{ item.label }}</span>
+                      <span>{{ item.value || "-" }}</span>
+                    </div>
+                  </div>
+                  <template v-else>
+                    <NsTextInput
+                      type="number"
+                      min="1024"
+                      max="65535"
+                      v-model.number="natsPort"
+                      :label="$t('settings.nats_port')"
+                      :helper-text="$t('settings.nats_port_helper')"
+                      :invalid-message="$t(error.nats_port)"
+                      :disabled="stillLoading"
+                      class="mg-bottom"
+                      ref="nats_port"
+                    />
+                    <NsTextInput
+                      :label="$t('settings.org_name')"
+                      v-model.trim="orgName"
+                      :invalid-message="$t(error.org_name)"
+                      :disabled="stillLoading"
+                      class="mg-bottom"
+                      ref="org_name"
+                    />
+                    <NsTextInput
+                      :label="$t('settings.org_country')"
+                      :helper-text="$t('settings.org_country_helper')"
+                      placeholder="FR"
+                      maxlength="2"
+                      v-model.trim="orgCountry"
+                      :invalid-message="$t(error.org_country)"
+                      :disabled="stillLoading"
+                      class="mg-bottom"
+                      ref="org_country"
+                    />
+                    <NsTextInput
+                      :label="$t('settings.agents_domain')"
+                      v-model.trim="agentsDomain"
+                      :placeholder="agentsDomainDefault"
+                      :helper-text="
+                        $t('settings.agents_domain_helper', {
+                          domain:
+                            agentsDomain ||
+                            agentsDomainDefault ||
+                            'example.org',
+                        })
+                      "
+                      :invalid-message="$t(error.agents_domain)"
+                      :disabled="stillLoading"
+                      class="mg-bottom"
+                      ref="agents_domain"
+                    />
+                  </template>
+                </template>
+              </cv-accordion-item>
+            </cv-accordion>
 
             <cv-row v-if="error.configureModule">
               <cv-column>
@@ -350,6 +330,13 @@ import { passwordError } from "@/lib/password";
 // Same characters the backend refuses in the certificate fields
 const DN_FORBIDDEN = /[,"'\\=+<>;#]/;
 const NO_DOMAIN = "-";
+// Fields inside the advanced section: it must open before one of them gets the focus
+const ADVANCED_FIELDS = [
+  "nats_port",
+  "org_name",
+  "org_country",
+  "agents_domain",
+];
 
 export default {
   name: "Settings",
@@ -379,9 +366,7 @@ export default {
       agentsDomain: "",
       agentsDomainDefault: "",
       orgCountry: "",
-      orgProvince: "",
-      orgLocality: "",
-      orgAddress: "",
+      isAdvancedOpen: false,
       agentsCount: 0,
       certsLocked: false,
       routeMissing: false,
@@ -415,9 +400,6 @@ export default {
         org_name: "",
         agents_domain: "",
         org_country: "",
-        org_province: "",
-        org_locality: "",
-        org_address: "",
         admin_password: "",
         admin_password_confirm: "",
         user_domain: "",
@@ -463,6 +445,17 @@ export default {
     },
     isSsoOn() {
       return !!this.userDomain && this.userDomain !== NO_DOMAIN;
+    },
+    lockedValues() {
+      return [
+        { label: this.$t("settings.nats_port"), value: this.natsPort },
+        { label: this.$t("settings.org_name"), value: this.orgName },
+        { label: this.$t("settings.org_country"), value: this.orgCountry },
+        {
+          label: this.$t("settings.agents_domain"),
+          value: this.agentsDomain || this.agentsDomainDefault,
+        },
+      ];
     },
     isAdminPasswordActive() {
       // Before the configuration loads, every module looks unconfigured
@@ -522,9 +515,6 @@ export default {
       this.natsPort = config.nats_port;
       this.orgName = config.org_name;
       this.orgCountry = config.org_country;
-      this.orgProvince = config.org_province;
-      this.orgLocality = config.org_locality;
-      this.orgAddress = config.org_address;
       this.agentsDomain = config.agents_domain;
       this.agentsDomainDefault = config.agents_domain_default;
       this.agentsCount = config.agents_count;
@@ -621,25 +611,9 @@ export default {
       if (!this.host || !this.host.includes(".")) {
         this.setError("host", "common.required");
       }
-      if (!this.isPort(this.natsPort)) {
-        this.setError("nats_port", "settings.nats_port_range");
-      }
-      if (!this.orgName) {
-        this.setError("org_name", "common.required");
-      }
-      if (!/^[A-Z]{2}$/.test(this.orgCountry)) {
-        this.setError("org_country", "settings.org_country_invalid");
-      }
-      const orgFields = {
-        org_name: this.orgName,
-        org_province: this.orgProvince,
-        org_locality: this.orgLocality,
-        org_address: this.orgAddress,
-      };
-      for (const [field, value] of Object.entries(orgFields)) {
-        if (value && DN_FORBIDDEN.test(value)) {
-          this.setError(field, "settings.forbidden_characters");
-        }
+      // Locked fields have no input: they keep their saved values
+      if (!this.certsLocked) {
+        this.validateAdvanced();
       }
       if (this.isAdminPasswordActive) {
         const v = this.adminPasswordValidation;
@@ -657,6 +631,27 @@ export default {
       if (this.isSsoOn && !this.accessGroup) {
         this.setError("access_group", "settings.access_group_required");
       }
+      if (this.mailFrom && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.mailFrom)) {
+        this.setError("mail_from", "settings.mail_from_invalid");
+      }
+      if (this.firstError && !this.firstError.endsWith("password")) {
+        this.focusField(this.firstError);
+      }
+      return !this.firstError;
+    },
+    validateAdvanced() {
+      if (!this.isPort(this.natsPort)) {
+        this.setError("nats_port", "settings.nats_port_range");
+      }
+      if (!this.orgName) {
+        this.setError("org_name", "common.required");
+      }
+      if (!/^[A-Z]{2}$/.test(this.orgCountry)) {
+        this.setError("org_country", "settings.org_country_invalid");
+      }
+      if (this.orgName && DN_FORBIDDEN.test(this.orgName)) {
+        this.setError("org_name", "settings.forbidden_characters");
+      }
       if (
         this.agentsDomain &&
         !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i.test(
@@ -665,13 +660,14 @@ export default {
       ) {
         this.setError("agents_domain", "settings.agents_domain_invalid");
       }
-      if (this.mailFrom && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.mailFrom)) {
-        this.setError("mail_from", "settings.mail_from_invalid");
+    },
+    focusField(field) {
+      if (ADVANCED_FIELDS.includes(field)) {
+        this.isAdvancedOpen = true;
+        this.$nextTick(() => this.focusElement(field));
+      } else {
+        this.focusElement(field);
       }
-      if (this.firstError && !this.firstError.endsWith("password")) {
-        this.focusElement(this.firstError);
-      }
-      return !this.firstError;
     },
     setError(field, key) {
       this.error[field] = key;
@@ -680,19 +676,30 @@ export default {
     configureModuleValidationFailed(validationErrors) {
       this.loading.configureModule = false;
       let focusAlreadySet = false;
+      const hidden = [];
       for (const validationError of validationErrors) {
         const param = validationError.parameter;
         // A key, translated by the template like the client side errors
         this.error[param] = "settings." + validationError.error;
+        if (param !== "admin_password" && !this.$refs[param]) {
+          // No input shows this error: locked or removed field
+          const message = this.$t(this.error[param]);
+          const label = this.$te("settings." + param)
+            ? this.$t("settings." + param) + ": "
+            : "";
+          hidden.push(label + message);
+          continue;
+        }
         if (!focusAlreadySet) {
           if (param === "admin_password") {
             this.focusAdminPassword = { element: "newPassword" };
           } else {
-            this.focusElement(param);
+            this.focusField(param);
           }
           focusAlreadySet = true;
         }
       }
+      this.error.configureModule = hidden.join(". ");
     },
     configureModule() {
       if (!this.validateConfigureModule()) {
@@ -706,9 +713,6 @@ export default {
         nats_port: this.natsPort,
         org_name: this.orgName,
         org_country: this.orgCountry,
-        org_province: this.orgProvince,
-        org_locality: this.orgLocality,
-        org_address: this.orgAddress,
         user_domain: this.isSsoOn ? this.userDomain : "",
         access_group: this.isSsoOn ? this.accessGroup : "",
         mail_from: this.mailFrom,
@@ -764,5 +768,19 @@ export default {
 
 .maxwidth {
   max-width: 38rem;
+}
+
+.section-description {
+  margin-bottom: $spacing-05;
+}
+
+.locked-value {
+  margin-bottom: $spacing-03;
+}
+
+.locked-label {
+  display: inline-block;
+  min-width: 14rem;
+  font-weight: 600;
 }
 </style>
