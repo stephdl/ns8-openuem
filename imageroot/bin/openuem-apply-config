@@ -89,8 +89,8 @@ def apply_smarthost():
     smtp = agent.get_smarthost_settings(agent.redis_connect(use_replica=True))
     server = smtp["host"] if smtp["enabled"] else ""
     if server in ("127.0.0.1", "localhost", "::1"):
-        # Inside the pod the node loopback is 10.0.2.2
-        server = "10.0.2.2"
+        # The pod cannot reach the node loopback, the mail server also listens on the node VPN address
+        server = "cluster-localnode"
     auth = "LOGIN" if smtp["enabled"] and smtp["username"] else "NOAUTH"
     sender = env.get("MAIL_FROM") or f"noreply@{host}"
     # The notification worker reads the row without tenant, the console the row of each tenant: same values
@@ -136,8 +136,8 @@ def dex_config(domain_name, domain):
             "id": "ldap",
             "name": domain_name,
             "config": {
-                "host": f"accountprovider:{domain['port']}",
-                # ldapproxy listens on the node loopback only
+                "host": f"cluster-localnode:{domain['port']}",
+                # ldapproxy listens on all addresses, plain LDAP stays on the node
                 "insecureNoSSL": True,
                 "bindDN": domain["bind_dn"],
                 "bindPW": "$DEX_LDAP_BINDPW",

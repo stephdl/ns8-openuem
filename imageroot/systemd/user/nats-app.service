@@ -18,11 +18,11 @@ Restart=always
 TimeoutStopSec=70
 ExecStartPre=/bin/rm -f %t/nats-app.pid %t/nats-app.ctr-id
 # NATS checks every client certificate at http://<host>/ocsp. In the pod the host name leads to Dex,
-# so the request goes through the node Traefik as a proxy: 10.0.2.2 is the node loopback.
+# so the request goes through the node Traefik as a proxy, reached at cluster-localnode.
 ExecStart=/usr/bin/podman run --conmon-pidfile %t/nats-app.pid \
     --cidfile %t/nats-app.ctr-id --cgroups=no-conmon \
     --pod-id-file %t/openuem.pod-id --replace -d --name nats-app \
-    --env HTTP_PROXY=http://10.0.2.2:80 \
+    --env HTTP_PROXY=http://cluster-localnode:80 \
     --volume ./certificates/nats/nats.cer:/etc/nats-certificates/nats.cer:ro,z \
     --volume ./certificates/nats/nats.key:/etc/nats-certificates/nats.key:ro,z \
     --volume ./certificates/ca/ca.cer:/etc/nats-certificates/ca.cer:ro,z \
