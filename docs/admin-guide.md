@@ -1,0 +1,270 @@
+# Admin guide
+
+This guide is for the NS8 administrator who runs the module and enrolls the computers. Remote
+assistance has its own [guide](remote-assistance.md). How the module works inside is in
+[architecture](architecture.md).
+
+The examples use the instance `openuem1`.
+
+## Install
+
+```sh
+add-module ghcr.io/stephdl/openuem:latest 1
+```
+
+The output of the command returns the instance name, for example `openuem1`.
+
+## Pages of the module
+
+**Status** shows the services, the number of enrolled agents, a link to the console, the
+images and the volumes.
+
+**Agents** shows the NATS address of the agents and the install commands for Linux and
+Windows. It also links to the OpenUEM CA certificate, for remote assistance.
+
+**Settings** holds the host, Let's Encrypt, the admin password, single sign-on, the sender of
+the notifications, and in Advanced the NATS port, the organization and the DNS domain of the
+computers.
+
+The daily work on the computers happens in the OpenUEM console, at `https://<host>/`.
+
+## First configuration
+
+Fill in **Settings**, or from the command line send at least `host`, `admin_password`,
+`org_name` and `org_country`:
+
+```sh
+api-cli run module/openuem1/configure-module --data '{"host": "uem.example.org", "lets_encrypt": false, "admin_password": "Admin-pass-2026", "org_name": "Example", "org_country": "FR"}'
+```
+
+Later calls send only the fields to change. A request without `host` keeps the saved one.
+
+Let's Encrypt needs a valid public domain name for `host`, pointing to the node. Set
+`lets_encrypt` to `true` only then, or the certificate request fails. Without it, Traefik
+serves a self-signed certificate. The enrollment commands then pin it, see
+[Enroll agents](#enroll-agents).
+
+The admin password is the password of the local `openuem` account of the console. It needs 12
+to 64 characters, with an uppercase letter, a lowercase letter, a digit and one of
+`. , _ + : @ % ^ = ~ -`. No other symbol is allowed. Empty keeps the current one.
+
+### Fields written in the certificates
+
+The first save creates the OpenUEM CA and the certificates of every service and of the agents.
+These fields are written in them:
+
+| Field | Default | Used for |
+|---|---|---|
+| `host` | none | console, NATS server name, OCSP URL `http://<host>/ocsp` |
+| `nats_port` | 4433, or the next free port | public port where the agents connect |
+| `org_name` | `OpenUEM` | organization of the certificates |
+| `org_country` | none | two uppercase letters, for example `FR` |
+| `org_province`, `org_locality`, `org_address` | empty | rest of the certificate subject |
+| `agents_domain` | the host without its first label | name of each computer for remote assistance |
+
+The organization fields refuse `, " ' \ = + < > ; #`: they go into the NATS authorization list.
+
+Choose them before the first agent. While agents are enrolled, the module refuses to change
+them, since every agent would lose the connection. Settings then shows them locked. Before
+the first agent, a change creates every certificate again.
+
+The NATS port must be outside the NS8 port allocator range, 20000 to 45000, and not used by
+another module or process on the node. The module opens it in the firewall.
+
+### Single sign-on
+
+Pick an NS8 user domain and an access group in Settings. Only members of that group can sign
+in, and each of them gets full control of every computer. The group is mandatory: without it,
+every user of the domain would get that control.
+
+```sh
+api-cli run module/openuem1/configure-module --data '{"user_domain": "example.org", "access_group": "uem-admins"}'
+```
+
+The console then shows a single sign-on button next to the local login. It goes through Dex
+at `https://<host>/dex`, which checks the user and the group in the user domain. An account is
+created in OpenUEM at the first sign-in.
+
+The local `openuem` account keeps working. If the user domain is removed, single sign-on turns
+off and only the local account remains. Send an empty `user_domain` to turn it off.
+
+### Mail
+
+OpenUEM sends its notifications through the cluster smarthost. The module copies the
+smarthost settings into OpenUEM at each save and each time the smarthost changes. Without a
+smarthost, no mail goes out and Settings shows a warning.
+
+The sender is `noreply@<host>` unless `mail_from` is set.
+
+## Enroll agents
+
+Open the **Agents** page and click **Show the install commands**. Each command holds a token.
+The token enrolls up to 10 computers and expires after 24 hours. Show the commands again for a
+new token.
+
+The token gives the private key shared by every agent. Do not keep the commands in a script, a
+ticket or a chat.
+
+```mermaid
+sequenceDiagram
+    participant Admin
+    participant UI as Agents page
+    participant PC as Computer
+    participant E as /enroll on NS8
+    participant N as NATS
+    Admin->>UI: Show the install commands
+    UI-->>Admin: commands with a token
+    Admin->>PC: run the command
+    PC->>E: GET /enroll/token
+    E-->>PC: certificates, NATS address, agent version
+    PC->>PC: install openuem-agent
+    PC->>N: connect with the agent certificate
+    Admin->>N: admit the agent in the console
+    N-->>PC: VNC certificate
+```
+
+### Linux
+
+Run the command in a shell as root. The script installs the `openuem-agent` deb or rpm
+package, with EPEL on Enterprise Linux. It writes the certificates in
+`/etc/openuem-agent/certificates`, sets the NATS server, the VNC proxy port 1443 and the SFTP
+port 2022, and opens both ports in firewalld or ufw.
+
+### Windows
+
+Run the command in PowerShell as administrator. The script downloads the agent installer and
+runs it with the certificates and the same ports.
+
+### Self-signed certificate
+
+Without Let's Encrypt, the command pins the certificate Traefik serves for the host. The
+script then trusts that certificate only. A restart of Traefik or a new certificate changes it:
+the script fails with "the certificate of host changed since the commands were shown". Show
+the commands again.
+
+### Admit the agent
+
+Each new agent shows up in the console, page Agents. Open its menu `...` and click Admit.
+Admission sends the agent the certificate that encrypts VNC. Without it, remote assistance stays
+off. The agent reports every 60 minutes: restart it to see the change at once.
+
+## Backup, restore and clone
+
+The module backup holds the secrets, the certificates and a dump of the OpenUEM database. The
+dump is taken at each backup and removed after it. The module must run during the backup, or
+the backup fails.
+
+The enrollment tokens are not in the backup and are not cloned. A restored or cloned instance
+never accepts a token of the source.
+
+### Restore
+
+A restore brings back the certificates and the database. The agents reconnect once the host
+name leads to the new node and the NATS port is open there. The NATS port stays the same.
+
+If another instance of the same node holds that NATS port, the restored instance does not
+start. Remove the other instance, then save the Settings of the restored one.
+
+### Clone
+
+A clone is a full copy: same host, same certificates, same database.
+
+On another node it starts at once, but without a route while the source owns the host. The
+Settings page shows that the host is used by another instance. Remove the source, or pick a
+new host and save. A new host means new certificates: the agents stay with the source.
+
+On the same node, the source holds the NATS port and the clone stays stopped. Remove the
+source, then save the Settings of the clone to start it.
+
+## Update
+
+An update restarts every container and applies the settings again, in case the console
+changed its database schema.
+
+## Uninstall
+
+```sh
+remove-module --no-preserve openuem1
+```
+
+The module closes the NATS port and releases the user domain. The agents stay installed on the
+computers and try to reconnect. Remove them from the computers by hand.
+
+## Troubleshooting
+
+The agent reports every 60 minutes. Restart it to force a report after a change.
+
+### On the NS8 node
+
+List the agents and what they reported:
+
+```sh
+runagent -m openuem1 podman exec postgres-app psql -U openuem -d openuem -Atc \
+    "select hostname, agent_status, certificate_ready, vnc, vnc_proxy_port, sftp_port, ip from agents"
+```
+
+`certificate_ready` stays `f` until the agent is admitted and has sent a new report.
+
+Check the services and the configuration:
+
+```sh
+runagent -m openuem1 systemctl --user list-units --all "*.service"
+api-cli run module/openuem1/get-configuration
+```
+
+Read the logs of the instance:
+
+```sh
+journalctl _UID=$(id -u openuem1) --since -1h | grep -iE "error|cert"
+```
+
+Check the enrollment endpoint. A fake token must get 404:
+
+```sh
+curl -sk -o /dev/null -w "%{http_code}\n" https://<host>/enroll/AAAAAAAAAAAAAAAAAAAAAAAA
+```
+
+Check that the console reaches the SFTP port of an agent:
+
+```sh
+runagent -m openuem1 podman exec postgres-app bash -c "timeout 5 bash -c '</dev/tcp/<agent ip>/2022' && echo ok"
+```
+
+### On a Linux computer
+
+```sh
+systemctl status openuem-agent openuem-agent-updater
+journalctl -u openuem-agent --since -1h
+ls /etc/openuem-agent/certificates
+grep -E "NATSServers|VNCProxyPort|SFTPPort" /etc/openuem-agent/openuem.ini
+ss -ltnp | grep openuem-agent
+firewall-cmd --list-ports
+systemctl restart openuem-agent
+```
+
+`server.cer` and `server.key` show up in `certificates/` after the admission.
+The VNC proxy listens on 1443 only while a session is open. SFTP listens on 2022 all the time.
+
+If the agent fails with `status=216/GROUP`, the group is missing. The RPM does not create it:
+
+```sh
+groupadd -r openuem-agent
+chgrp -R openuem-agent /etc/openuem-agent
+systemctl restart openuem-agent openuem-agent-updater
+```
+
+### On a Windows computer
+
+Run PowerShell as administrator. Without it, the certificates folder and the service return
+access denied.
+
+```powershell
+Get-Service *openuem*
+Get-ChildItem 'C:\Program Files\OpenUEM Agent\certificates' | Select-Object Name
+Restart-Service openuem-agent
+```
+
+If the enrollment fails with "the underlying connection was closed", the command downloads an
+old `enroll.ps1`. Update the instance and show the commands again.
+
+Remote assistance problems are covered in its [guide](remote-assistance.md#troubleshooting).
