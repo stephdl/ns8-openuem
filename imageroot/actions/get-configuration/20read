@@ -28,7 +28,8 @@ rdb = agent.redis_connect(use_replica=True)
 json.dump({
     "host": host,
     "lets_encrypt": env.get("TRAEFIK_LETS_ENCRYPT") == "True",
-    "nats_port": int(env.get("NATS_PORT") or om.DEFAULT_NATS_PORT),
+    # Before the first configure, propose a port no other instance of the node holds
+    "nats_port": int(env["NATS_PORT"]) if env.get("NATS_PORT") else om.free_port(rdb),
     **{field: env.get(key, om.CERT_DEFAULTS[key]) for field, key in om.CERT_FIELDS.items()},
     "admin_password_set": env.get("ADMIN_PASSWORD_SET") == "1",
     "user_domain": env.get("USER_DOMAIN", ""),
