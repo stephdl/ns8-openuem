@@ -25,6 +25,7 @@ if host:
     route_missing = route is not None and not route
     unrouted_clone = om.is_unrouted_clone(route)
 rdb = agent.redis_connect(use_replica=True)
+smarthost = agent.get_smarthost_settings(rdb)
 # Before the first configure, propose a port no other instance of the node holds
 nats_port = int(env["NATS_PORT"]) if env.get("NATS_PORT") else om.free_port(rdb)
 rustdesk_port = env.get("RUSTDESK_PORT", "")
@@ -43,7 +44,9 @@ json.dump({
     "agents_domain": env.get("AGENTS_DOMAIN", ""),
     "agents_domain_default": om.agents_domain("", host) if host else "",
     "user_domains": sorted(Ldapproxy().get_domains_list()),
-    "smarthost_enabled": agent.get_smarthost_settings(rdb)["enabled"],
+    "smarthost_enabled": smarthost["enabled"],
+    "smarthost_host": smarthost["host"],
+    "smarthost_port": smarthost["port"],
     "agents_count": count,
     "running": running,
     "certs_locked": count > 0 and not unrouted_clone,

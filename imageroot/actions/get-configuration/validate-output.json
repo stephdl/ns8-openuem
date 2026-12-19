@@ -5,7 +5,7 @@
     "type": "object",
     "required": ["host", "lets_encrypt", "nats_port", "org_name", "org_country", "org_province", "org_locality",
         "org_address", "admin_password_set", "user_domain", "access_group", "mail_from", "agents_domain", "agents_domain_default", "user_domains",
-        "smarthost_enabled", "agents_count", "running", "certs_locked", "route_missing",
+        "smarthost_enabled", "smarthost_host", "smarthost_port", "agents_count", "running", "certs_locked", "route_missing",
         "rustdesk_enabled", "rustdesk_port", "rustdesk_key"],
     "properties": {
         "host": {"type": "string"},
@@ -24,6 +24,8 @@
         "agents_domain_default": {"type": "string", "description": "Domain used when agents_domain is empty"},
         "user_domains": {"type": "array", "items": {"type": "string"}},
         "smarthost_enabled": {"type": "boolean"},
+        "smarthost_host": {"type": "string", "description": "Cluster smarthost host, empty when none is saved"},
+        "smarthost_port": {"type": "integer", "description": "Cluster smarthost port, 587 when none is saved"},
         "agents_count": {"type": "integer", "description": "Enrolled agents, from the last apply when the module is stopped"},
         "running": {"type": "boolean", "description": "The database answered"},
         "certs_locked": {"type": "boolean", "description": "Host, NATS port and organization are read-only"},
