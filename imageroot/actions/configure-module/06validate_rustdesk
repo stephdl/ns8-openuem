@@ -26,10 +26,10 @@ if not enabled or port is None:
     sys.exit(0)
 
 nats_port = data.get("nats_port") or int(env.get("NATS_PORT") or om.DEFAULT_NATS_PORT)
-# Our own running server listens on the saved block: those ports are not busy for us
+# Our running pod publishes the saved block, even when the RustDesk container is down: not busy for us
 own_port = None
 if env.get("RUSTDESK_ENABLED") == "1" and env.get("RUSTDESK_PORT", "").isdigit() and \
-        subprocess.run(["systemctl", "--user", "-q", "is-active", "rustdesk-app.service"]).returncode == 0:
+        subprocess.run(["systemctl", "--user", "-q", "is-active", "openuem.service"]).returncode == 0:
     own_port = int(env["RUSTDESK_PORT"])
 rdb = agent.redis_connect()
 if om.rustdesk_block_free(rdb, port, nats_port, own_port):

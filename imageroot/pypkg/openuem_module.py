@@ -223,15 +223,23 @@ def port_listening(port):
 
 
 def ports_taken(rdb, module_id, node_id):
-    """Return {port: module} for the NATS ports of the other OpenUEM modules on this node."""
+    """Return {port: module} for the NATS ports and the RustDesk blocks of the other OpenUEM modules on this node.
+
+    A stopped module listens on nothing but takes its ports back when it starts.
+    """
     taken = {}
     for key in rdb.scan_iter("module/*/environment"):
         other = key.split("/")[1]
         if other == module_id:
             continue
-        env_node, env_port = rdb.hmget(key, "NODE_ID", "NATS_PORT")
-        if env_node == str(node_id) and env_port and env_port.isdigit():
+        env_node, env_port, enabled, rustdesk_port = rdb.hmget(
+            key, "NODE_ID", "NATS_PORT", "RUSTDESK_ENABLED", "RUSTDESK_PORT")
+        if env_node != str(node_id):
+            continue
+        if env_port and env_port.isdigit():
             taken[int(env_port)] = other
+        if enabled == "1" and rustdesk_port and rustdesk_port.isdigit():
+            taken.update(dict.fromkeys(rustdesk_ports(int(rustdesk_port)), other))
     return taken
 
 
@@ -263,23 +271,11 @@ def bound_ports():
     return tcp, udp
 
 
-def rustdesk_ports_taken(rdb, module_id, node_id):
-    """Ports of the RustDesk blocks and the NATS ports of the other OpenUEM modules on this node."""
-    taken = set(ports_taken(rdb, module_id, node_id))
-    for key in rdb.scan_iter("module/*/environment"):
-        if key.split("/")[1] == module_id:
-            continue
-        env_node, enabled, port = rdb.hmget(key, "NODE_ID", "RUSTDESK_ENABLED", "RUSTDESK_PORT")
-        if env_node == str(node_id) and enabled == "1" and port and port.isdigit():
-            taken.update(rustdesk_ports(int(port)))
-    return taken
-
-
 def free_rustdesk_ports(rdb, nats_port, ports, own_port=None):
     """The base ports of the list whose block is free: not used by this module, another OpenUEM module
     or a process. own_port is the base port of our running RustDesk server: its ports are not busy.
     """
-    taken = rustdesk_ports_taken(rdb, os.environ["MODULE_ID"], os.environ["NODE_ID"])
+    taken = set(ports_taken(rdb, os.environ["MODULE_ID"], os.environ["NODE_ID"]))
     taken.add(int(nats_port))
     tcp, udp = bound_ports()
     if own_port:
@@ -449,7 +445,9 @@ def move_rustdesk_block(data, rdb):
         return
     new = free_rustdesk_port(rdb, data["nats_port"], port + 5) or free_rustdesk_port(rdb, data["nats_port"])
     if new is None:
-        log(f"RustDesk ports {port - 1}-{port + 3} are in use and no block is free: RustDesk is off")
+        import agent
+        log(agent.SD_WARNING + f"RustDesk ports {port - 1}-{port + 3} are in use and no block is free: "
+            f"RustDesk is off, pick a free port in the settings to turn it on")
         data["rustdesk_enabled"] = False
     else:
         log(f"RustDesk ports {port - 1}-{port + 3} are in use: RustDesk moves to {new - 1}-{new + 3}")

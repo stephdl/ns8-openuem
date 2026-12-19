@@ -28,8 +28,7 @@ def fail(error):
 if om.ALLOCATOR_RANGE[0] <= port <= om.ALLOCATOR_RANGE[1]:
     fail("port_in_allocator_range")
 rdb = agent.redis_connect()
-if om.port_used_by_other_module(rdb, port, os.environ["MODULE_ID"], os.environ["NODE_ID"]) or \
-        port in om.rustdesk_ports_taken(rdb, os.environ["MODULE_ID"], os.environ["NODE_ID"]):
+if om.port_used_by_other_module(rdb, port, os.environ["MODULE_ID"], os.environ["NODE_ID"]):
     fail("port_used_by_module")
 rustdesk_on = data.get("rustdesk_enabled", os.environ.get("RUSTDESK_ENABLED") == "1")
 rustdesk_port = data.get("rustdesk_port") or int(os.environ.get("RUSTDESK_PORT") or 0)
