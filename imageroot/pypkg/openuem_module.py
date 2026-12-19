@@ -31,6 +31,10 @@ DB_CONTAINER = "postgres-app"
 DB_NAME = DB_USER = "openuem"
 DEFAULT_NATS_PORT = 4433
 ALLOCATOR_RANGE = (20000, 45000)
+# hbbs listens on P-1, P, P+2 TCP and P UDP, hbbr on P+1 and P+3. The block stays below the allocator range.
+RUSTDESK_DIR = "rustdesk"
+DEFAULT_RUSTDESK_PORT = 11116
+RUSTDESK_PORT_RANGE = (1025, ALLOCATOR_RANGE[0] - 4)
 PASSWORD_ALLOWED = re.compile(r"^[A-Za-z0-9.,_+:@%^=~-]+$")
 # Fields written into every certificate: they cannot change once agents are enrolled
 CERT_FIELDS = {
@@ -243,6 +247,91 @@ def free_port(rdb, start=DEFAULT_NATS_PORT):
     return port
 
 
+def rustdesk_ports(port):
+    """TCP ports of the RustDesk block of base port P. P is also the UDP port."""
+    return list(range(port - 1, port + 4))
+
+
+def bound_ports():
+    """TCP ports listening and UDP ports bound on the node, from one ss call."""
+    tcp, udp = set(), set()
+    out = subprocess.run(["ss", "-Htuln"], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        fields = line.split()
+        if len(fields) >= 5 and fields[4].rsplit(":", 1)[-1].isdigit():
+            (tcp if fields[0] == "tcp" else udp).add(int(fields[4].rsplit(":", 1)[-1]))
+    return tcp, udp
+
+
+def rustdesk_ports_taken(rdb, module_id, node_id):
+    """Ports of the RustDesk blocks and the NATS ports of the other OpenUEM modules on this node."""
+    taken = set(ports_taken(rdb, module_id, node_id))
+    for key in rdb.scan_iter("module/*/environment"):
+        if key.split("/")[1] == module_id:
+            continue
+        env_node, enabled, port = rdb.hmget(key, "NODE_ID", "RUSTDESK_ENABLED", "RUSTDESK_PORT")
+        if env_node == str(node_id) and enabled == "1" and port and port.isdigit():
+            taken.update(rustdesk_ports(int(port)))
+    return taken
+
+
+def free_rustdesk_ports(rdb, nats_port, ports, own_port=None):
+    """The base ports of the list whose block is free: not used by this module, another OpenUEM module
+    or a process. own_port is the base port of our running RustDesk server: its ports are not busy.
+    """
+    taken = rustdesk_ports_taken(rdb, os.environ["MODULE_ID"], os.environ["NODE_ID"])
+    taken.add(int(nats_port))
+    tcp, udp = bound_ports()
+    if own_port:
+        tcp -= set(rustdesk_ports(own_port))
+        udp.discard(own_port)
+    for port in ports:
+        block = set(rustdesk_ports(port))
+        if not block & taken and not block & tcp and port not in udp:
+            yield port
+
+
+def rustdesk_block_free(rdb, port, nats_port, own_port=None):
+    return next(free_rustdesk_ports(rdb, nats_port, [port], own_port), None) is not None
+
+
+def free_rustdesk_port(rdb, nats_port, start=DEFAULT_RUSTDESK_PORT, own_port=None):
+    """The first free block from start, by steps of 5 ports. None when the range is full."""
+    candidates = range(max(start, RUSTDESK_PORT_RANGE[0]), RUSTDESK_PORT_RANGE[1] + 1, 5)
+    return next(free_rustdesk_ports(rdb, nats_port, candidates, own_port), None)
+
+
+def rustdesk_key():
+    try:
+        with open(os.path.join(RUSTDESK_DIR, "id_ed25519.pub")) as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
+def write_rustdesk_keys():
+    """Create the key pair of hbbs once. An admin may have typed the public key in their own RustDesk client.
+
+    The console 0.12.0 puts the key in a rustdesk:// link without escaping, and the client reads
+    "+" as a space (open-uem/openuem-console#508): only a public key without "+" is kept.
+    """
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    pub_path = os.path.join(RUSTDESK_DIR, "id_ed25519.pub")
+    priv_path = os.path.join(RUSTDESK_DIR, "id_ed25519")
+    if os.path.exists(pub_path) and os.path.exists(priv_path):
+        return False
+    while True:
+        key = Ed25519PrivateKey.generate()
+        pub = key.public_key().public_bytes_raw()
+        pub64 = base64.b64encode(pub).decode()
+        if "+" not in pub64:
+            break
+    # hbbs reads the libsodium secret key: the seed followed by the public key
+    write_private(priv_path, base64.b64encode(key.private_bytes_raw() + pub).decode())
+    write_private(pub_path, pub64)
+    return True
+
+
 def own_route(suffix=""):
     """Return a route of this instance, {} when it has none, None when Traefik does not answer.
 
@@ -323,7 +412,7 @@ def write_dex_tls(host):
 
 # Non-secret settings that restore and clone copy from the source environment
 RESTORED_ENV = ["TRAEFIK_HOST", "TRAEFIK_LETS_ENCRYPT", "NATS_PORT", "USER_DOMAIN", "ACCESS_GROUP", "MAIL_FROM",
-                "AGENTS_DOMAIN", "ADMIN_PASSWORD_SET", "AGENTS_COUNT", "TZ"] + list(CERT_FIELDS.values())
+                "AGENTS_DOMAIN", "ADMIN_PASSWORD_SET", "AGENTS_COUNT", "TZ", "RUSTDESK_ENABLED", "RUSTDESK_PORT"] + list(CERT_FIELDS.values())
 
 
 def request_from_env(env):
@@ -337,7 +426,10 @@ def request_from_env(env):
         "access_group": env.get("ACCESS_GROUP", ""),
         "mail_from": env.get("MAIL_FROM", ""),
         "agents_domain": env.get("AGENTS_DOMAIN", ""),
+        "rustdesk_enabled": env.get("RUSTDESK_ENABLED") == "1",
     }
+    if env.get("RUSTDESK_PORT", "").isdigit():
+        data["rustdesk_port"] = int(env["RUSTDESK_PORT"])
     for field, key in CERT_FIELDS.items():
         data[field] = env.get(key, CERT_DEFAULTS[key])
     if data["user_domain"] and not Ldapproxy().get_domain(data["user_domain"]):
@@ -345,6 +437,23 @@ def request_from_env(env):
         log(f"user domain {data['user_domain']} does not exist in this cluster, single sign-on is off")
         data["user_domain"] = data["access_group"] = ""
     return data
+
+
+def move_rustdesk_block(data, rdb):
+    """A restore or a clone keeps its RustDesk block when it is free, else takes the next free one.
+
+    The console sends the server address to the computer at each session, so a new port breaks nothing.
+    """
+    port = data.get("rustdesk_port")
+    if not data.get("rustdesk_enabled") or not port or rustdesk_block_free(rdb, port, data["nats_port"]):
+        return
+    new = free_rustdesk_port(rdb, data["nats_port"], port + 5) or free_rustdesk_port(rdb, data["nats_port"])
+    if new is None:
+        log(f"RustDesk ports {port - 1}-{port + 3} are in use and no block is free: RustDesk is off")
+        data["rustdesk_enabled"] = False
+    else:
+        log(f"RustDesk ports {port - 1}-{port + 3} are in use: RustDesk moves to {new - 1}-{new + 3}")
+        data["rustdesk_port"] = new
 
 
 def group_exists(domain, group):

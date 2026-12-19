@@ -108,6 +108,23 @@ def apply_smarthost():
             })
 
 
+def apply_rustdesk():
+    """Global RustDesk settings, read when a tenant has none. The options of the console stay as they are."""
+    key = om.rustdesk_key()
+    # The settings of a tenant are linked in tenant_rustdesk, the global row is not
+    global_row = "id NOT IN (SELECT rustdesk_id FROM tenant_rustdesk)"
+    if env.get("RUSTDESK_ENABLED") != "1":
+        if key:
+            # Only the row this module wrote: without it the console goes back to the public RustDesk servers
+            om.psql(f"DELETE FROM rustdesks WHERE {global_row} AND key = :'key';\n", {"key": key})
+        return
+    agent.assert_exp(key, "the RustDesk key is missing")
+    port = int(env["RUSTDESK_PORT"])
+    om.psql(f"INSERT INTO rustdesks (key) SELECT '' WHERE NOT EXISTS (SELECT 1 FROM rustdesks WHERE {global_row});\n"
+            f"UPDATE rustdesks SET custom_rendezvous_server = :'server', relay_server = :'relay', key = :'key' "
+            f"WHERE {global_row};\n", {"server": f"{host}:{port}", "relay": f"{host}:{port + 1}", "key": key})
+
+
 def dex_config(domain_name, domain):
     hidden = Ldapproxy().get_ldap_users_search_filter_clause(domain_name)
     if domain["schema"] == "rfc2307":
@@ -209,6 +226,7 @@ def main():
     apply_login_methods()
     apply_admin_password()
     apply_smarthost()
+    apply_rustdesk()
     apply_sso()
     count = om.agents_count()
     if count is not None:

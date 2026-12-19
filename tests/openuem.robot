@@ -30,6 +30,15 @@ Database answers
     &{config} =    Get configuration
     Should Be True    ${config.running}
 
+RustDesk listens
+    [Arguments]    ${port}
+    ${rc} =    Execute Command    ss -Hltn 'sport = :${port}' | grep -q .
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${rc} =    Execute Command    ss -Hlun 'sport = :${port}' | grep -q .
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+
 *** Test Cases ***
 Check if openuem is installed correctly
     ${output}  ${rc} =    Execute Command    add-module ${IMAGE_URL} 1
@@ -67,6 +76,35 @@ Check if an agent enrollment can be created
     &{enrollment} =    Evaluate    json.loads($output)    modules=json
     Should Be Equal As Integers    ${enrollment.max_uses}    2
     Should Start With    ${enrollment.nats_server}    ${HOST}:
+
+Check if the RustDesk server can be turned on
+    Run module action    configure-module    {"rustdesk_enabled": true}
+    &{config} =    Get configuration
+    Should Be True    ${config.rustdesk_enabled}
+    Should Not Contain    ${config.rustdesk_key}    +
+    Should Not Be Empty    ${config.rustdesk_key}
+    ${port} =    Set Variable    ${config.rustdesk_port}
+    Wait Until Keyword Succeeds    1 min    5s    RustDesk listens    ${port}
+    ${output} =    Run module action    create-agent-enrollment    {"max_uses": 1}
+    Should Contain    ${output}    --rustdesk
+
+Check if a RustDesk port in use is refused
+    &{config} =    Get configuration
+    # The NATS port is inside the block of the base port NATS_PORT + 1
+    ${port} =    Evaluate    ${config.nats_port} + 1
+    ${output}  ${rc} =    Execute Command
+    ...    api-cli run module/${module_id}/configure-module --data '{"rustdesk_enabled": true, "rustdesk_port": ${port}}'
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}  0
+    Should Contain    ${output}    rustdesk_ports_in_use
+
+Check if the RustDesk server can be turned off
+    Run module action    configure-module    {"rustdesk_enabled": false}
+    &{config} =    Get configuration
+    Should Not Be True    ${config.rustdesk_enabled}
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user -q is-active rustdesk-app.service
+    ...    return_rc=True  return_stdout=False
+    Should Not Be Equal As Integers    ${rc}  0
 
 Check if openuem is removed correctly
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
