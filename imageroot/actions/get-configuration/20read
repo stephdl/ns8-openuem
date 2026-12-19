@@ -25,7 +25,8 @@ if host:
     route_missing = route is not None and not route
     unrouted_clone = om.is_unrouted_clone(route)
 rdb = agent.redis_connect(use_replica=True)
-nats_port = int(env.get("NATS_PORT") or om.DEFAULT_NATS_PORT)
+# Before the first configure, propose a port no other instance of the node holds
+nats_port = int(env["NATS_PORT"]) if env.get("NATS_PORT") else om.free_port(rdb)
 rustdesk_port = env.get("RUSTDESK_PORT", "")
 # Before the first activation the form proposes the first free block
 rustdesk_port = int(rustdesk_port) if rustdesk_port.isdigit() else \

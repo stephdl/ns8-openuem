@@ -3,7 +3,7 @@
 [OpenUEM](https://openuem.eu) endpoint management for [NethServer 8](https://github.com/NethServer/ns8-core).
 Inventory, software deployment, updates and remote assistance for Windows and Linux computers.
 The module adds what a plain OpenUEM install lacks on NS8: one-line agent enrollment with a
-short-lived token, single sign-on with an NS8 user domain, mail through the cluster smarthost,
+single use token and a certificate for each computer, single sign-on with an NS8 user domain, mail through the cluster smarthost,
 and backup, restore and clone with the NS8 tools.
 
 ```mermaid
@@ -54,13 +54,18 @@ Open the console at `https://<host>/` and sign in as `openuem` with the admin pa
 
 Choose the host, the NATS port, the organization and the DNS domain of the computers before
 the first agent. They are written in the agent certificates, so the module refuses to change
-them while agents exist. Then open the Agents page, show the install commands and run them on
-each computer. See [Enroll agents](docs/admin-guide.md#enroll-agents).
+them while agents exist. Then open the Agents page, add each computer and run its install
+commands on it. See [Enroll agents](docs/admin-guide.md#enroll-agents).
 
 ## Known limits
 
-- Every agent shares the same certificate and key. A leaked enrollment command gives that key
-  until its token expires, 24 hours at most.
+- NATS gives the same permissions to every agent certificate. A stolen certificate can act as
+  any agent until you revoke it. Per agent permissions need a change in OpenUEM itself.
+- The module links a computer to its agent by host name only. An agent installed on another
+  computer than the declared one shows up as an agent with no computer.
+- Agents enrolled before per computer certificates keep the shared certificate. They show up as
+  agents with no computer until you add them and run their commands again.
+- Revoking a computer restarts NATS: every agent reconnects within a few seconds.
 - There is no enrollment script for macOS yet.
 - Certificate login to the console is off. The local `openuem` account and single sign-on are
   the only ways in.
@@ -73,4 +78,4 @@ each computer. See [Enroll agents](docs/admin-guide.md#enroll-agents).
 
 The Robot Framework tests in [tests/](tests/) run in CI on a fresh NS8 node. They install the
 module, check that a configuration without host is refused, configure it, check that the
-console and the database answer, create an agent enrollment, then remove the module.
+console and the database answer, enroll and revoke a computer, then remove the module.

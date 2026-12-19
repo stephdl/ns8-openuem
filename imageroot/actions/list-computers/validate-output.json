@@ -1,0 +1,123 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "list-computers output",
+    "$id": "http://schema.nethserver.org/openuem/list-computers-output.json",
+    "description": "Declared computers, with the agent of the same host name",
+    "type": "object",
+    "required": [
+        "computers",
+        "agents_available",
+        "unknown_agents"
+    ],
+    "properties": {
+        "computers": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "hostname",
+                    "description",
+                    "created",
+                    "enrolled",
+                    "revoked",
+                    "state",
+                    "token_expires",
+                    "agent"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "hostname": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "created": {
+                        "type": "integer"
+                    },
+                    "enrolled": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "revoked": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "state": {
+                        "enum": [
+                            "pending",
+                            "enrolled",
+                            "revoked",
+                            "expired"
+                        ]
+                    },
+                    "token_expires": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "agent": {
+                        "oneOf": [
+                            {
+                                "type": "null"
+                            },
+                            {
+                                "$ref": "#/definitions/agent"
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "agents_available": {
+            "type": "boolean",
+            "description": "False when the database does not answer: the agent fields are unknown"
+        },
+        "unknown_agents": {
+            "type": "array",
+            "description": "Agents with no declared computer, such as those enrolled with the shared certificate of older versions",
+            "items": {
+                "$ref": "#/definitions/agent"
+            }
+        }
+    },
+    "definitions": {
+        "agent": {
+            "type": "object",
+            "required": [
+                "hostname",
+                "os",
+                "last_contact",
+                "status"
+            ],
+            "properties": {
+                "hostname": {
+                    "type": "string"
+                },
+                "os": {
+                    "type": "string"
+                },
+                "last_contact": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ]
+                },
+                "status": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            }
+        }
+    }
+}

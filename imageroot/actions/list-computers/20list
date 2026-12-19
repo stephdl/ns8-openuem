@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import subprocess
+import sys
+import openuem_enroll
+import openuem_module as om
+
+
+def read_agents():
+    """Agents known to the console, None when the database does not answer."""
+    try:
+        if not om.db_ready():
+            return None
+        out = om.psql("SELECT coalesce(json_agg(json_build_object('hostname', coalesce(hostname, ''), 'os', coalesce(os, ''),"
+                      " 'last_contact', extract(epoch FROM last_contact)::bigint, 'status', agent_status)"
+                      " ORDER BY last_contact DESC NULLS LAST), '[]') FROM agents;")
+        return json.loads(out or "[]")
+    except (RuntimeError, ValueError, subprocess.TimeoutExpired, FileNotFoundError):
+        return None
+
+
+agents = read_agents()
+with openuem_enroll.store() as data:
+    computers = []
+    keys = set()
+    for computer in data.computers:
+        key = openuem_enroll.hostname_key(computer["hostname"])
+        keys.add(key)
+        # Newest first: a computer installed again shows its last agent
+        match = next((a for a in agents or [] if openuem_enroll.hostname_key(a["hostname"]) == key), None)
+        computers.append({
+            "id": computer["id"],
+            "hostname": computer["hostname"],
+            "description": computer.get("description", ""),
+            "created": computer["created"],
+            "enrolled": computer.get("enrolled"),
+            "revoked": computer.get("revoked"),
+            "state": openuem_enroll.state(data, computer),
+            "token_expires": data.token_expires(computer["id"]),
+            "agent": match,
+        })
+# Agents enrolled with the shared certificate of the older versions, or with a name nobody declared
+# The console keeps a row per agent install: list each name once, the newest first
+unknown = []
+for a in agents or []:
+    key = openuem_enroll.hostname_key(a["hostname"])
+    if key not in keys:
+        keys.add(key)
+        unknown.append(a)
+json.dump({"computers": computers, "agents_available": agents is not None, "unknown_agents": unknown},
+          fp=sys.stdout)

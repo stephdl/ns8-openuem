@@ -7,7 +7,7 @@
 
 # Install the OpenUEM agent and enroll it into an NS8 OpenUEM instance.
 # Usage, as root: OPENUEM_TOKEN=<token> sh enroll.sh --server <host> [--pin sha256//<spki>] [--rustdesk]
-# The token comes from the Agents page of the module. It expires after 24 hours.
+# The token comes from the Agents page of the module. It works once and expires after 24 hours.
 # --rustdesk installs the RustDesk client: the agent configures it but does not install it.
 
 set -eu
@@ -128,8 +128,8 @@ main() {
     case $rc in
         0) ;;
         # The pin is taken when the commands are shown: a restart of Traefik or a new Let's Encrypt certificate changes it
-        90) die "the certificate of $server changed since the commands were shown: show the commands again" ;;
-        22) die "the token was refused: it expired, was used up, or the certificates are not ready" ;;
+        90) die "the certificate of $server changed since the commands were shown: create new install commands for this computer" ;;
+        22) die "the token was refused: it expired or was already used, or the server cannot sign the certificate now" ;;
         *) die "$server is not reachable (curl exit code $rc)" ;;
     esac
     mkdir "$tmp/bundle"

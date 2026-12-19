@@ -99,12 +99,16 @@ The sender is `noreply@<host>` unless `mail_from` is set.
 
 ## Enroll agents
 
-Open the **Agents** page and click **Show the install commands**. Each command holds a token.
-The token enrolls up to 10 computers and expires after 24 hours. Show the commands again for a
-new token.
+Open the **Agents** page and click **Add computer**. Give the host name of the computer and an
+optional description. The module shows the install commands once. They hold a token that
+works one time and expires after 24 hours.
 
-The token gives the private key shared by every agent. Do not keep the commands in a script, a
-ticket or a chat.
+At enrollment the module signs a new certificate for this computer only. The token is then
+spent. Do not keep the commands in a script, a ticket or a chat: anyone who runs them first gets
+the certificate.
+
+The page links a computer to its agent by host name. Use the name the computer reports, short or
+full: only the first label is compared.
 
 ```mermaid
 sequenceDiagram
@@ -113,10 +117,11 @@ sequenceDiagram
     participant PC as Computer
     participant E as /enroll on NS8
     participant N as NATS
-    Admin->>UI: Show the install commands
-    UI-->>Admin: commands with a token
+    Admin->>UI: Add computer
+    UI-->>Admin: commands with a single use token
     Admin->>PC: run the command
     PC->>E: GET /enroll/token
+    E->>E: spend the token, sign a certificate for this computer
     E-->>PC: certificates, NATS address, agent version
     PC->>PC: install openuem-agent
     PC->>N: connect with the agent certificate
@@ -140,8 +145,31 @@ runs it with the certificates and the same ports.
 
 Without Let's Encrypt, the command pins the certificate Traefik serves for the host. The
 script then trusts that certificate only. A restart of Traefik or a new certificate changes it:
-the script fails with "the certificate of host changed since the commands were shown". Show
-the commands again.
+the script fails with "the certificate of host changed since the commands were shown". Create
+new commands with **New install commands** in the menu of the computer.
+
+### Manage the computers
+
+Each computer has a state. **Waiting for install** means the token is not used yet. **Enrolled**
+means the computer has its certificate. **Token expired** means the token was not used in time.
+**Revoked** means the certificate no longer works.
+
+The menu of a computer offers three actions:
+
+- **New install commands** creates a new token. Use it when the token expired, the commands
+  were lost, or the computer was installed again. The current certificate stays valid until the
+  computer enrolls with the new token, then it is revoked.
+- **Revoke** revokes the certificate at once. The module restarts NATS, so the agent of this
+  computer is cut off and every other agent reconnects within a few seconds.
+- **Remove** revokes the certificate and removes the computer from the list. The agent stays in
+  the OpenUEM console: delete it there too.
+
+### Agents enrolled with the shared certificate
+
+Older versions of the module gave every agent the same certificate. These agents keep working.
+The Agents page lists them as agents with no computer. To give one its own certificate, add a
+computer with the same host name and run its commands on it. The script replaces the
+certificate and restarts the agent.
 
 ### Admit the agent
 
@@ -156,8 +184,9 @@ database. The
 dump is taken at each backup and removed after it. The module must run during the backup, or
 the backup fails.
 
-The enrollment tokens are not in the backup and are not cloned. A restored or cloned instance
-never accepts a token of the source.
+The list of computers is in the backup, with the serial of each certificate. The enrollment
+tokens are not in the backup and are not cloned. A restored or cloned instance never accepts a
+token of the source: create new commands for the computers still waiting for install.
 
 ### Restore
 

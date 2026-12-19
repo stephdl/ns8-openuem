@@ -69,11 +69,13 @@
     </cv-row>
     <cv-row>
       <cv-column class="page-subtitle">
-        <h4>{{ $t("agents.install_title") }}</h4>
+        <h4>{{ $t("agents.computers_title") }}</h4>
       </cv-column>
     </cv-row>
     <cv-row>
       <cv-column>
+        <ComputerEnrollmentModal ref="enrollment" />
+        <ComputerActionModal ref="action" @done="computerActionDone" />
         <cv-tile light>
           <NsInlineNotification
             v-if="!isConfigured && !loading.getConfiguration"
@@ -82,74 +84,161 @@
             :showCloseButton="false"
             class="wide"
           />
-          <p class="intro">{{ $t("agents.install_description") }}</p>
-          <NsButton
-            v-if="!enrollment"
-            kind="secondary"
-            :icon="View20"
-            :loading="loading.getEnrollment"
-            :disabled="!isConfigured || loading.getConfiguration"
-            @click="showEnrollment"
-          >
-            {{ $t("agents.show_commands") }}
-          </NsButton>
+          <p class="intro">{{ $t("agents.computers_description") }}</p>
           <NsInlineNotification
-            v-if="error.getEnrollment"
-            kind="error"
-            :title="$t('action.create-agent-enrollment')"
-            :description="error.getEnrollment"
+            v-if="!agentsAvailable"
+            kind="warning"
+            :description="$t('agents.agents_unavailable')"
             :showCloseButton="false"
             class="wide"
           />
-          <template v-if="enrollment">
-            <NsInlineNotification
-              kind="warning"
-              :title="$t('agents.secret_title')"
-              :description="$t('agents.secret_description')"
-              :showCloseButton="false"
-              class="wide"
-            />
-            <p class="intro">
-              {{
-                $t("agents.token_validity", {
-                  uses: enrollment.max_uses,
-                  date: new Date(enrollment.expires * 1000).toLocaleString(),
-                })
-              }}
-            </p>
-            <NsTabs
-              :container="false"
-              :aria-label="$t('agents.script_tabs')"
-              class="enrollment-tabs"
+          <NsInlineNotification
+            v-if="unknownAgents.length"
+            kind="warning"
+            :title="
+              $tc('agents.unknown_agents_title', unknownAgents.length, {
+                count: unknownAgents.length,
+              })
+            "
+            :description="
+              $t('agents.unknown_agents_description', {
+                hostnames: unknownAgents.map((a) => a.hostname).join(', '),
+              })
+            "
+            :showCloseButton="false"
+            class="wide"
+          />
+          <div class="toolbar">
+            <NsButton
+              kind="primary"
+              :icon="Add20"
+              :disabled="!isConfigured || loading.getConfiguration"
+              @click="showAddModal"
+              >{{ $t("agents.add_computer") }}</NsButton
             >
-              <cv-tab
-                v-for="(tab, index) in scriptTabs"
-                :key="tab.id"
-                :id="tab.id"
-                :label="$t(tab.label)"
-                :selected="index === 0"
+            <NsButton
+              kind="secondary"
+              :icon="Restart20"
+              :loading="loading.listComputers"
+              :disabled="!isConfigured || loading.listComputers"
+              @click="listComputers"
+              >{{ $t("agents.refresh") }}</NsButton
+            >
+          </div>
+          <NsDataTable
+            :allRows="computers"
+            class="computers-table"
+            :columns="i18nTableColumns"
+            :rawColumns="tableColumns"
+            :sortable="true"
+            :pageSizes="[10, 25, 50, 100]"
+            :overflow-menu="true"
+            isSearchable
+            :searchPlaceholder="$t('agents.search_computers')"
+            :searchClearLabel="core.$t('common.clear_search')"
+            :noSearchResultsLabel="core.$t('common.no_search_results')"
+            :noSearchResultsDescription="
+              core.$t('common.no_search_results_description')
+            "
+            :isLoading="loading.getConfiguration || loading.listComputers"
+            :skeletonRows="3"
+            :isErrorShown="!!error.listComputers"
+            :errorTitle="$t('action.list-computers')"
+            :errorDescription="error.listComputers"
+            :itemsPerPageLabel="core.$t('pagination.items_per_page')"
+            :rangeOfTotalItemsLabel="core.$t('pagination.range_of_total_items')"
+            :ofTotalPagesLabel="core.$t('pagination.of_total_pages')"
+            :backwardText="core.$t('pagination.previous_page')"
+            :forwardText="core.$t('pagination.next_page')"
+            :pageNumberLabel="core.$t('pagination.page_number')"
+            @updatePage="tablePage = $event"
+          >
+            <template slot="empty-state">
+              <NsEmptyState :title="$t('agents.no_computers')">
+                <template #description>
+                  <div class="mg-bottom">
+                    {{ $t("agents.no_computers_description") }}
+                  </div>
+                  <NsButton
+                    v-if="isConfigured"
+                    kind="primary"
+                    :icon="Add20"
+                    @click="showAddModal"
+                    >{{ $t("agents.add_computer") }}</NsButton
+                  >
+                </template>
+              </NsEmptyState>
+            </template>
+            <template slot="data">
+              <cv-data-table-row
+                v-for="row in tablePage"
+                :key="row.id"
+                :value="row.id"
               >
-                <p class="tab-description">{{ $t(tab.description) }}</p>
-                <p class="tab-description">{{ $t(tab.run_as) }}</p>
-                <NsCodeSnippet
-                  :copyTooltip="$t('agents.copy')"
-                  :copyFeedback="$t('agents.copied')"
-                  :feedbackAriaLabel="$t('agents.copied')"
-                  :expanded="true"
-                  :hideExpandButton="true"
-                  :wrapText="true"
-                  >{{ enrollment[tab.script] }}</NsCodeSnippet
-                >
-              </cv-tab>
-            </NsTabs>
-            <p class="intro">
-              {{ $t("agents.agent_version") }}:
-              <code>{{ enrollment.agent_version }}</code>
-            </p>
-            <NsButton kind="tertiary" :icon="ViewOff20" @click="hideEnrollment">
-              {{ $t("agents.hide_commands") }}
-            </NsButton>
-          </template>
+                <cv-data-table-cell class="break-word">
+                  <div>{{ row.hostname }}</div>
+                  <div v-if="row.description" class="secondary-text">
+                    {{ row.description }}
+                  </div>
+                </cv-data-table-cell>
+                <cv-data-table-cell>
+                  <NsTag
+                    :label="$t('agents.state_' + row.state)"
+                    :kind="stateKind(row.state)"
+                  />
+                  <div class="secondary-text">{{ stateDetail(row) }}</div>
+                </cv-data-table-cell>
+                <cv-data-table-cell>
+                  <template v-if="!agentsAvailable">{{
+                    $t("agents.agent_unknown")
+                  }}</template>
+                  <template v-else-if="row.agent">
+                    <div>{{ row.agent.os }} · {{ row.agent.status }}</div>
+                    <div v-if="row.agent.last_contact" class="secondary-text">
+                      {{
+                        $t("agents.last_contact", {
+                          date: formatDate(row.agent.last_contact),
+                        })
+                      }}
+                    </div>
+                  </template>
+                  <template v-else>{{ $t("agents.agent_not_seen") }}</template>
+                </cv-data-table-cell>
+                <cv-data-table-cell class="table-overflow-menu-cell">
+                  <cv-overflow-menu flip-menu class="table-overflow-menu">
+                    <cv-overflow-menu-item
+                      @click="$refs.action.show('reissue', row)"
+                    >
+                      <NsMenuItem
+                        :icon="Reset20"
+                        :label="$t('agents.reissue')"
+                      />
+                    </cv-overflow-menu-item>
+                    <cv-overflow-menu-item
+                      v-if="row.state === 'enrolled'"
+                      danger
+                      @click="$refs.action.show('revoke', row)"
+                    >
+                      <NsMenuItem
+                        :icon="Locked20"
+                        :label="$t('agents.revoke')"
+                      />
+                    </cv-overflow-menu-item>
+                    <NsMenuDivider />
+                    <cv-overflow-menu-item
+                      danger
+                      @click="$refs.action.show('remove', row)"
+                    >
+                      <NsMenuItem
+                        :icon="TrashCan20"
+                        :label="$t('agents.remove')"
+                      />
+                    </cv-overflow-menu-item>
+                  </cv-overflow-menu>
+                </cv-data-table-cell>
+              </cv-data-table-row>
+            </template>
+          </NsDataTable>
         </cv-tile>
       </cv-column>
     </cv-row>
@@ -172,6 +261,51 @@
         </cv-tile>
       </cv-column>
     </cv-row>
+    <NsModal
+      size="default"
+      :visible="isShownAddModal"
+      :primary-button-disabled="loading.addComputer"
+      :isLoading="loading.addComputer"
+      @modal-hidden="isShownAddModal = false"
+      @primary-click="addComputer"
+    >
+      <template slot="title">{{ $t("agents.add_computer") }}</template>
+      <template slot="content">
+        <p class="mg-bottom">{{ $t("agents.add_description") }}</p>
+        <cv-form @submit.prevent="addComputer">
+          <NsTextInput
+            v-model.trim="newHostname"
+            :label="$t('agents.hostname')"
+            :helper-text="$t('agents.hostname_helper')"
+            placeholder="pc-accounting-01"
+            :invalid-message="$t(error.hostname)"
+            :disabled="loading.addComputer"
+            class="mg-bottom"
+            ref="hostname"
+          />
+          <NsTextInput
+            v-model.trim="newDescription"
+            :label="$t('agents.description')"
+            :helper-text="$t('agents.description_helper')"
+            :disabled="loading.addComputer"
+            maxlength="128"
+            class="mg-bottom"
+            ref="description"
+          />
+          <NsInlineNotification
+            v-if="error.addComputer"
+            kind="error"
+            :title="$t('action.add-computer')"
+            :description="error.addComputer"
+            :showCloseButton="false"
+          />
+        </cv-form>
+      </template>
+      <template slot="secondary-button">{{
+        core.$t("common.cancel")
+      }}</template>
+      <template slot="primary-button">{{ $t("agents.add") }}</template>
+    </NsModal>
   </cv-grid>
 </template>
 
@@ -186,12 +320,18 @@ import {
 } from "@nethserver/ns8-ui-lib";
 import Devices32 from "@carbon/icons-vue/es/devices/32";
 import Network_232 from "@carbon/icons-vue/es/network--2/32";
-import View20 from "@carbon/icons-vue/es/view/20";
-import ViewOff20 from "@carbon/icons-vue/es/view--off/20";
 import ModuleTask from "@/mixins/moduleTask";
+import { createSealKey, openSealed } from "@/lib/seal";
+import ComputerEnrollmentModal from "@/components/ComputerEnrollmentModal";
+import ComputerActionModal from "@/components/ComputerActionModal";
+
+// Same rule as the backend
+const HOSTNAME_PATTERN =
+  /^[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*$/;
 
 export default {
   name: "Agents",
+  components: { ComputerEnrollmentModal, ComputerActionModal },
   mixins: [
     TaskService,
     IconService,
@@ -212,29 +352,27 @@ export default {
       host: "",
       natsPort: 0,
       agentsCount: 0,
-      enrollment: null,
+      computers: [],
+      agentsAvailable: true,
+      unknownAgents: [],
+      tablePage: [],
+      tableColumns: ["hostname", "state", "agent"],
+      isShownAddModal: false,
+      newHostname: "",
+      newDescription: "",
       Devices32,
       Network_232,
-      View20,
-      ViewOff20,
-      scriptTabs: [
-        {
-          id: "tab-linux",
-          label: "agents.tab_linux",
-          script: "shell",
-          description: "agents.linux_description",
-          run_as: "agents.linux_run_as",
-        },
-        {
-          id: "tab-windows",
-          label: "agents.tab_windows",
-          script: "powershell",
-          description: "agents.windows_description",
-          run_as: "agents.windows_run_as",
-        },
-      ],
-      loading: { getConfiguration: false, getEnrollment: false },
-      error: { getConfiguration: "", getEnrollment: "" },
+      loading: {
+        getConfiguration: false,
+        listComputers: false,
+        addComputer: false,
+      },
+      error: {
+        getConfiguration: "",
+        listComputers: "",
+        addComputer: "",
+        hostname: "",
+      },
     };
   },
   computed: {
@@ -245,8 +383,14 @@ export default {
     natsAddress() {
       return this.host ? `${this.host}:${this.natsPort}` : "";
     },
+    i18nTableColumns() {
+      return this.tableColumns.map((column) => this.$t("agents.col_" + column));
+    },
   },
   created() {
+    // One key pair for the page, ready before any click. Without WebCrypto (page not served
+    // over HTTPS) it is null and the actions answer in plain text.
+    this.sealKey = createSealKey().catch(() => null);
     this.getConfiguration();
   },
   beforeRouteEnter(to, from, next) {
@@ -257,13 +401,43 @@ export default {
   },
   beforeRouteLeave(to, from, next) {
     clearInterval(this.urlCheckInterval);
-    // The commands hold a secret: do not keep them in memory
-    this.enrollment = null;
     next();
   },
   methods: {
     goToConsole() {
       window.open(`https://${this.host}`, "_blank");
+    },
+    formatDate(seconds) {
+      return new Date(seconds * 1000).toLocaleString();
+    },
+    stateKind(state) {
+      return (
+        { enrolled: "green", pending: "blue", revoked: "red" }[state] || "gray"
+      );
+    },
+    stateDetail(row) {
+      if (row.state === "pending") {
+        return this.$t("agents.token_until", {
+          date: this.formatDate(row.token_expires),
+        });
+      }
+      if (row.state === "enrolled") {
+        const since = this.$t("agents.enrolled_on", {
+          date: this.formatDate(row.enrolled),
+        });
+        // New commands wait: the current certificate works until they are used
+        return row.token_expires
+          ? `${since} · ${this.$t("agents.token_until", {
+              date: this.formatDate(row.token_expires),
+            })}`
+          : since;
+      }
+      if (row.state === "revoked") {
+        return this.$t("agents.revoked_on", {
+          date: this.formatDate(row.revoked),
+        });
+      }
+      return this.$t("agents.expired_hint");
     },
     getConfiguration() {
       this.loading.getConfiguration = true;
@@ -279,30 +453,108 @@ export default {
           this.natsPort = config.nats_port;
           this.agentsCount = config.agents_count;
           this.loading.getConfiguration = false;
+          if (this.isConfigured) {
+            this.listComputers();
+          }
         },
         aborted: fail,
         failed: fail,
       });
     },
-    showEnrollment() {
-      this.loading.getEnrollment = true;
-      this.error.getEnrollment = "";
+    listComputers() {
+      this.loading.listComputers = true;
+      this.error.listComputers = "";
       const fail = (message) => {
-        this.error.getEnrollment = message;
-        this.loading.getEnrollment = false;
+        this.error.listComputers = message;
+        this.loading.listComputers = false;
       };
       this.runModuleTask({
-        action: "create-agent-enrollment",
+        action: "list-computers",
         completed: (output) => {
-          this.enrollment = output;
-          this.loading.getEnrollment = false;
+          this.computers = output.computers;
+          this.agentsAvailable = output.agents_available;
+          this.unknownAgents = output.unknown_agents;
+          this.loading.listComputers = false;
         },
         aborted: fail,
         failed: fail,
       });
     },
-    hideEnrollment() {
-      this.enrollment = null;
+    showAddModal() {
+      this.newHostname = "";
+      this.newDescription = "";
+      this.error.hostname = "";
+      this.error.addComputer = "";
+      this.isShownAddModal = true;
+      this.$nextTick(() => this.focusElement("hostname"));
+    },
+    async addComputer() {
+      this.error.hostname = "";
+      this.error.addComputer = "";
+      if (!this.newHostname) {
+        this.error.hostname = "common.required";
+        this.focusElement("hostname");
+        return;
+      }
+      if (!HOSTNAME_PATTERN.test(this.newHostname)) {
+        this.error.hostname = "agents.hostname_format";
+        this.focusElement("hostname");
+        return;
+      }
+      this.loading.addComputer = true;
+      const fail = (message) => {
+        this.error.addComputer = message;
+        this.loading.addComputer = false;
+      };
+      const data = {
+        hostname: this.newHostname,
+        description: this.newDescription,
+      };
+      const seal = await this.sealKey;
+      if (seal) {
+        data.public_key = seal.publicKey;
+      }
+      this.runModuleTask({
+        action: "add-computer",
+        data,
+        title: this.$t("agents.adding_computer", {
+          hostname: data.hostname,
+        }),
+        completed: async (sealed) => {
+          // The computer exists whatever happens to its commands
+          this.listComputers();
+          let enrollment;
+          try {
+            enrollment = await openSealed(sealed, seal);
+          } catch (e) {
+            console.error("cannot read the add-computer output", e);
+            fail(this.$t("error.generic_error"));
+            return;
+          }
+          this.loading.addComputer = false;
+          this.isShownAddModal = false;
+          this.$refs.enrollment.show(enrollment);
+        },
+        validationFailed: (validationErrors) => {
+          this.loading.addComputer = false;
+          for (const e of validationErrors) {
+            if (e.parameter === "hostname") {
+              this.error.hostname = "agents." + e.error;
+            } else {
+              this.error.addComputer = this.$t("error.generic_error");
+            }
+          }
+          this.focusElement("hostname");
+        },
+        aborted: fail,
+        failed: fail,
+      });
+    },
+    computerActionDone(enrollment) {
+      this.listComputers();
+      if (enrollment) {
+        this.$refs.enrollment.show(enrollment);
+      }
     },
   },
 };
@@ -320,20 +572,23 @@ export default {
   margin-bottom: $spacing-05;
 }
 
-.enrollment-tabs {
-  margin-top: $spacing-05;
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-05;
   margin-bottom: $spacing-05;
 }
 
-.enrollment-tabs ::v-deep .bx--snippet {
-  max-width: none;
+// Two lines per cell: Carbon fixes the row height to one
+.computers-table ::v-deep td {
+  height: auto;
+  padding-top: $spacing-03;
+  padding-bottom: $spacing-03;
 }
 
-.enrollment-tabs ::v-deep .bx--tabs__nav-item {
-  max-width: none;
-}
-
-.tab-description {
-  margin-bottom: $spacing-03;
+.secondary-text {
+  margin-top: $spacing-02;
+  font-size: 0.75rem;
+  color: $text-02;
 }
 </style>

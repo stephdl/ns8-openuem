@@ -5,7 +5,7 @@
 
 # Install the OpenUEM agent and enroll it into an NS8 OpenUEM instance.
 # Usage, as administrator: $env:OPENUEM_TOKEN='<token>'; & .\enroll.ps1 -Server <host> [-CertHash <sha256>] [-RustDesk]
-# The token comes from the Agents page of the module. It expires after 24 hours.
+# The token comes from the Agents page of the module. It works once and expires after 24 hours.
 # -RustDesk installs the RustDesk client: the agent configures it but does not install it.
 
 param(
@@ -50,9 +50,9 @@ function Get-Bundle {
     catch [Net.WebException] {
         # The pin is taken when the commands are shown: a restart of Traefik or a new Let's Encrypt certificate changes it
         if ($_.Exception.Status -eq [Net.WebExceptionStatus]::TrustFailure) {
-            throw "The certificate of $Server changed since the commands were shown: show the commands again"
+            throw "The certificate of $Server changed since the commands were shown: create new install commands for this computer"
         }
-        if ($_.Exception.Response) { throw 'The token was refused: it expired, was used up, or the certificates are not ready' }
+        if ($_.Exception.Response) { throw 'The token was refused: it expired or was already used, or the server cannot sign the certificate now' }
         throw
     }
     try {

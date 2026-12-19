@@ -87,10 +87,12 @@ accept connections, the OCSP responder must answer its health check before NATS 
 
 `openuem-certs` runs the `create-certs.sh` script of the cert-manager image. It creates only the
 missing certificates, then writes the NATS configuration. Certificate login is off, so it never
-creates the admin certificate.
+creates the admin certificate. It adds `ocsp_cache: { type: none }` to the NATS configuration:
+by default NATS keeps each OCSP answer for a day, so a revoked certificate would still connect.
 
-Only the cert-manager worker gets the CA key. It signs the VNC certificate of each admitted
-agent.
+The cert-manager worker uses the CA key to sign the VNC certificate of each admitted agent. The
+enrollment server uses it through a short-lived cert-manager container to sign the agent
+certificates.
 
 `openuem-restart` starts the pod, or restarts every unit when a value read by the units changed.
 systemd does not restart the children of the pod by itself, so the script lists them all.
@@ -99,11 +101,12 @@ systemd does not restart the children of the pod by itself, so the script lists 
 
 ```mermaid
 flowchart TB
-    UI["Module UI<br/>Status, Agents, Settings"] -- actions --> ACT["configure-module<br/>create-agent-enrollment<br/>get-configuration"]
+    UI["Module UI<br/>Status, Agents, Settings"] -- actions --> ACT["configure-module<br/>get-configuration<br/>add-computer, list-computers<br/>reissue, revoke, remove-computer"]
     subgraph State["state/ (backed up)"]
         S1["secrets/<br/>postgres.env, openuem.env,<br/>console.env, dex.env"]
         S2["certificates/<br/>CA, NATS, OCSP, console,<br/>workers, agents"]
         S3["certs-signature.json<br/>fields written in the certificates"]
+        S5["computers.json<br/>declared computers and their serials"]
         S4["openuem.pg_dump<br/>during the backup only"]
         S5["rustdesk/<br/>id_ed25519, id_ed25519.pub"]
     end
@@ -140,30 +143,65 @@ without Let's Encrypt.
 
 ## Enrollment
 
-Every agent shares the same certificate and key, signed by the OpenUEM CA. The command on the
-Agents page holds a token, not the key.
+Each computer gets its own agent certificate, signed at enrollment. The admin declares the
+computer first. Its install commands hold a single use token, not a certificate.
 
 ```mermaid
 sequenceDiagram
     participant UI as Agents page
-    participant A as create-agent-enrollment
+    participant A as add-computer
     participant S as openuem-enroll
+    participant CM as cert-manager container
     participant PC as enroll.sh or enroll.ps1
-    UI->>A: run
-    A->>A: token, 10 uses, 24 hours
+    UI->>A: host name, browser public key
+    A->>A: computer record, token for 24 hours
     A->>A: pin of the Traefik certificate if self-signed
-    A-->>UI: shell and PowerShell commands
+    A-->>UI: commands, sealed for the browser
     PC->>S: GET /enroll/token (pinned TLS)
-    S->>S: check the token, spend one use
+    S->>S: spend the token
+    S->>CM: client-cert --type agent --name "OpenUEM Agent"
+    CM->>CM: save the certificate in the database
+    CM-->>S: certificate and key
+    S->>S: store the serial in computers.json
     S-->>PC: CA, agent cert and key, SFTP cert, NATS address, agent version
 ```
 
-The token table, `secrets/enroll-tokens.json`, holds only SHA-256 digests of the tokens. It is
-left out of the backup and of the clone. One answer, 404, covers every refused token. The
-server logs the client address and the status, never the path, since it holds the token.
+NATS maps a client to its permissions by the certificate subject. Every agent certificate has
+the subject `CN=OpenUEM Agent,OU=agent,...`, so it gets the agent permissions. The agent itself
+does not read its certificate: it only loads `agent.cer` and `agent.key`.
 
-A use is spent only when the answer is ready. If the certificates do not exist yet, the server
-answers 503 and the token keeps its use.
+The token is spent before the signature, so two requests with the same token cannot both get a
+certificate. When the signature fails, for example with the pod stopped, the server answers 503
+and gives the token back. The signature takes about two seconds.
+
+`computers.json` holds the computers and the serial of their current certificate. It is backed
+up, as the serials match the `certificates` table of the database. The token table,
+`secrets/enroll-tokens.json`, holds only SHA-256 digests of the tokens and the computer each one
+belongs to. It is left out of the backup and of the clone. One answer, 404, covers every refused
+token. The server logs the client address and the status, never the path, since it holds the
+token.
+
+The core keeps task output in Redis for hours. The UI sends a public key with `add-computer` and
+`reissue-computer`, and the commands come back encrypted for the browser, RSA-OAEP wrapping an
+AES-GCM key. Without a key, as with `api-cli`, the output is in clear.
+
+### Revocation
+
+`revoke-computer` and `remove-computer` add the serial to the `revocations` table. The OCSP
+responder reads that table, and NATS asks it at each connection. NATS checks a certificate only
+when the client connects, so the action then restarts `nats-app` alone, with
+`--job-mode=ignore-dependencies`: a plain restart goes up the `Requires=` of `openuem.service`
+and restarts the whole pod. The other agents reconnect at once.
+
+`reissue-computer` makes a new token and keeps the current certificate. When the computer enrolls
+again, its old serial is revoked as superseded, without a NATS restart: the agent restarts with
+its new certificate anyway. Revoke first to cut off a computer whose key may be stolen.
+
+The link between a computer and its agent is the host name, first label only, compared without
+case. The agent creates its UUID after the enrollment and the certificate does not hold it.
+
+When the certificate fields change with no agent, the CA is created again. The serials of the
+computers are then void: the module clears them and drops the pending tokens.
 
 `GET /enroll/ca.cer` is public: the admin browser needs the CA for remote assistance.
 
@@ -197,7 +235,11 @@ agents talk to the source.
 | `create-module` | generate the database password and the console JWT key |
 | `configure-module` | validate, save, open the firewall, certificates, routes, start, apply |
 | `get-configuration` | settings, agent count, lock and route state for the UI |
-| `create-agent-enrollment` | new token and install commands |
+| `add-computer` | declare a computer, return its install commands |
+| `list-computers` | computers with their state and the agent of the same host name |
+| `reissue-computer` | new token and install commands for a computer |
+| `revoke-computer` | revoke the certificate of a computer, restart NATS |
+| `remove-computer` | revoke and forget a computer |
 | `restore-module` | copy the settings, load the dump, configure |
 | `clone-module` | configure, or stay stopped when the NATS port is taken |
 | `destroy-module` | close the NATS port, release the user domain |
