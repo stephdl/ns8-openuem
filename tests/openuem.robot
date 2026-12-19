@@ -5,6 +5,8 @@ Library    SSHLibrary
 ${module_id}    ${EMPTY}
 ${HOST}    openuem.example.org
 ${ADMIN_PASSWORD}    Robot.Test.Pass1
+${CLUSTER_USER}    admin
+${CLUSTER_PASSWORD}    Nethesis,1234
 
 *** Keywords ***
 Run module action
@@ -45,6 +47,22 @@ RustDesk listens
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
 
+Login to cluster-admin
+    New Page    https://${NODE_ADDR}/cluster-admin/
+    Fill Text    text="Username"    ${CLUSTER_USER}
+    Click    button >> text="Continue"
+    Fill Text    text="Password"    ${CLUSTER_PASSWORD}
+    Click    button >> text="Log in"
+    Wait For Elements State    css=#main-content    visible    timeout=10s
+
+Take a page screenshot
+    [Arguments]    ${page}    ${title}    ${filename}
+    Go To    https://${NODE_ADDR}/cluster-admin/#/apps/${module_id}${page}
+    Wait For Elements State    iframe >>> h2 >> text="${title}"    visible    timeout=10s
+    # The page fills itself from several tasks: let them land
+    Sleep    5s
+    Take Screenshot    filename=${OUTPUT DIR}/browser/screenshot/${filename}.png
+
 *** Test Cases ***
 Check if openuem is installed correctly
     ${output}  ${rc} =    Execute Command    add-module ${IMAGE_URL} 1
@@ -64,6 +82,17 @@ Check if a configuration without host is refused
     ...    api-cli run module/${module_id}/configure-module --data '{"admin_password": "${ADMIN_PASSWORD}", "org_name": "Robot", "org_country": "FR"}'
     ...    return_rc=True  return_stdout=False
     Should Not Be Equal As Integers    ${rc}  0
+
+Take screenshots of the first setup
+    [Documentation]    The instance is not configured yet. Tagged ui: the shared runner
+    ...                skips it unless RUN_UI_TESTS is true, since it needs a browser.
+    [Tags]    ui
+    Import Library    Browser
+    New Browser    chromium    headless=True
+    New Context    ignoreHTTPSErrors=True    viewport={'width': 1280, 'height': 900}
+    Login to cluster-admin
+    Take a page screenshot    ?page=settings    Settings    0._First_setup
+    Close Browser
 
 Check if openuem can be configured
     Run module action    configure-module
@@ -115,6 +144,27 @@ Check if the RustDesk server can be turned on
     Should Contain    ${output}    --rustdesk
     &{computer} =    Get computer    pc-robot-rustdesk
     Run module action    remove-computer    {"id": "${computer.id}"}
+
+Take screenshots
+    [Documentation]    RustDesk is on and the instance is configured. No Save button is
+    ...                clicked: option B has one per section.
+    [Tags]    ui
+    Import Library    Browser
+    New Browser    chromium    headless=True
+    New Context    ignoreHTTPSErrors=True    viewport={'width': 1280, 'height': 900}
+    Login to cluster-admin
+    Take a page screenshot    ${EMPTY}    Status    1._Status
+    Take a page screenshot    ?page=agents    Agents    2._Agents
+    Take a page screenshot    ?page=settings    Settings    3._Settings
+    Close Browser
+
+Check if a partial configure keeps the other values
+    Run module action    configure-module    {"mail_from": "robot@${HOST}"}
+    &{config} =    Get configuration
+    Should Be Equal    ${config.mail_from}    robot@${HOST}
+    Should Be Equal    ${config.host}    ${HOST}
+    Should Be Equal    ${config.org_name}    Robot
+    Should Be True    ${config.rustdesk_enabled}
 
 Check if a RustDesk port in use is refused
     &{config} =    Get configuration
