@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import sys
+import agent
+import openuem_enroll
+
+data = json.load(sys.stdin)
+with openuem_enroll.store() as computers:
+    computer = computers.get(data["id"])
+    agent.assert_exp(computer is not None, "unknown computer")
+    serial = computer.get("serial")
+    agent.assert_exp(openuem_enroll.revoke_stale(computer), "cannot revoke the old certificates of the computer")
+    # A removed computer must not keep a valid certificate
+    if serial:
+        openuem_enroll.revoke_serial(serial, openuem_enroll.REASON_CESSATION,
+                                     f"{computer['hostname']} removed from NS8")
+    computers.drop_tokens(computer["id"])
+    computers.computers.remove(computer)
+if serial:
+    openuem_enroll.restart_nats()
+json.dump({}, fp=sys.stdout)

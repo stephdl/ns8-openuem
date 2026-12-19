@@ -4,6 +4,8 @@
 #
 
 # Creates the missing certificates in state/certificates and writes nats/nats.cfg.
+# NATS keeps the OCSP answers of the agents for a day by default: without that cache, a revoked
+# certificate is refused at its next connection.
 # A certificate whose files exist is kept: the script only fills the gaps.
 
 [Unit]
@@ -37,7 +39,7 @@ ExecStart=/usr/bin/podman run --rm --replace --pod-id-file %t/openuem.pod-id --n
     --volume ./certificates:/certificates:z \
     --volume ./nats:/etc/nats:z \
     --entrypoint /bin/bash \
-    ${OPENUEM_CERT_MANAGER_IMAGE} -c "/bin/create-certs.sh && /bin/generate-nats-conf.sh"
+    ${OPENUEM_CERT_MANAGER_IMAGE} -c "/bin/create-certs.sh && /bin/generate-nats-conf.sh && printf '\\nocsp_cache: { type: none }\\n' >> /etc/nats/nats.cfg"
 SyslogIdentifier=%u
 
 [Install]

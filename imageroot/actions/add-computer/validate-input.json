@@ -1,0 +1,34 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "add-computer input",
+    "$id": "http://schema.nethserver.org/openuem/add-computer-input.json",
+    "description": "Declare a computer and return its install commands. They hold a single use token valid 24 hours",
+    "examples": [
+        {
+            "hostname": "pc-accounting-01",
+            "description": "Accounting desk"
+        }
+    ],
+    "type": "object",
+    "required": [
+        "hostname"
+    ],
+    "properties": {
+        "hostname": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "description": "Host name of the computer, as its agent reports it"
+        },
+        "description": {
+            "type": "string",
+            "maxLength": 128
+        },
+        "public_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "Base64 SPKI RSA-OAEP key of the browser: the output is encrypted for it"
+        }
+    }
+}

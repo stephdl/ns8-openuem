@@ -20,6 +20,12 @@ Get configuration
     &{config} =    Evaluate    json.loads($output)    modules=json
     RETURN    ${config}
 
+Get computer
+    [Arguments]    ${hostname}
+    ${output} =    Run module action    list-computers
+    &{computer} =    Evaluate    next(filter(lambda c, h=$hostname: c['hostname'] == h, json.loads($output)['computers']))    modules=json
+    RETURN    ${computer}
+
 Console answers
     ${rc} =    Execute Command
     ...    curl -kfsS -o /dev/null --resolve ${HOST}:443:127.0.0.1 https://${HOST}/
@@ -60,13 +66,39 @@ Check if openuem can be configured
 
 Check if openuem works as expected
     Wait Until Keyword Succeeds    5 min    10s    Database answers
-    Wait Until Keyword Succeeds    5 min    10s    Console answers
+    Wait Until Keyword Succeeds    5 min    10s    Get computer
+    [Arguments]    ${hostname}
+    ${output} =    Run module action    list-computers
+    &{computer} =    Evaluate    next(filter(lambda c, h=$hostname: c['hostname'] == h, json.loads($output)['computers']))    modules=json
+    RETURN    ${computer}
 
-Check if an agent enrollment can be created
-    ${output} =    Run module action    create-agent-enrollment    {"max_uses": 2}
+Console answers
+
+Check if a computer can be added and enrolled once
+    ${output} =    Run module action    add-computer    {"hostname": "pc-robot-01"}
     &{enrollment} =    Evaluate    json.loads($output)    modules=json
-    Should Be Equal As Integers    ${enrollment.max_uses}    2
     Should Start With    ${enrollment.nats_server}    ${HOST}:
+    ${token} =    Evaluate    re.search(r"OPENUEM_TOKEN='([^']+)'", $enrollment['shell']).group(1)    modules=re
+    ${code} =    Execute Command    curl -sk -o /tmp/bundle.tgz -w '\%{http_code}' --resolve ${HOST}:443:127.0.0.1 https://${HOST}/enroll/${token}
+    Should Be Equal    ${code}    200
+    ${subject} =    Execute Command    tar -xOzf /tmp/bundle.tgz agent.cer | openssl x509 -noout -subject
+    Should Contain    ${subject}    CN=OpenUEM Agent
+    # The token works once
+    ${code} =    Execute Command    curl -sk -o /dev/null -w '\%{http_code}' --resolve ${HOST}:443:127.0.0.1 https://${HOST}/enroll/${token}
+    Should Be Equal    ${code}    404
+    &{computer} =    Get computer    pc-robot-01
+    Should Be Equal    ${computer.state}    enrolled
+    Set Suite Variable    ${computer_id}    ${computer.id}
+
+Check if a computer can be revoked
+    Run module action    revoke-computer    {"id": "${computer_id}"}
+    &{computer} =    Get computer    pc-robot-01
+    Should Be Equal    ${computer.state}    revoked
+    ${serial} =    Execute Command    tar -xOzf /tmp/bundle.tgz agent.cer | openssl x509 -noout -serial | cut -d= -f2
+    ${count} =    Execute Command    runagent -m ${module_id} podman exec postgres-app psql -U openuem -d openuem -Atc "SELECT count(*) FROM revocations WHERE serial = x'${serial}'::bigint"
+    Should Be Equal    ${count}    1
+    Run module action    remove-computer    {"id": "${computer_id}"}
+    Execute Command    rm -f /tmp/bundle.tgz
 
 Check if openuem is removed correctly
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}

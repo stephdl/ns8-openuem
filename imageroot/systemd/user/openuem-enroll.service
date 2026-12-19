@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Serves the agent certificates for a valid enrollment token. It runs on the node, outside the pod.
+# Signs a certificate for the computer of a valid enrollment token. It runs on the node, outside the pod.
 
 [Unit]
 Description=OpenUEM agent enrollment endpoint

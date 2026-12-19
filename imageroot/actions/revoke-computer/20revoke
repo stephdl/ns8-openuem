@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import sys
+import time
+import agent
+import openuem_enroll
+
+data = json.load(sys.stdin)
+with openuem_enroll.store() as computers:
+    computer = computers.get(data["id"])
+    agent.assert_exp(computer is not None, "unknown computer")
+    serial = computer.get("serial")
+    agent.assert_exp(openuem_enroll.revoke_stale(computer), "cannot revoke the old certificates of the computer")
+    computers.drop_tokens(computer["id"])
+    # Database first: when it fails, the computer keeps its serial and the admin can try again
+    if serial:
+        openuem_enroll.revoke_serial(serial, openuem_enroll.REASON_UNSPECIFIED,
+                                     f"{computer['hostname']} revoked from NS8")
+    computer.update(serial=None, revoked=int(time.time()))
+if serial:
+    openuem_enroll.restart_nats()
+json.dump({}, fp=sys.stdout)

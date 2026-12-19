@@ -5,13 +5,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# Trades an enrollment token for the agent certificates. Traefik routes https://<host>/enroll here
-# and strips the prefix: GET /<token> returns a tar.gz, GET /<token>?format=json returns JSON,
-# GET /ca.cer returns the public CA certificate.
+# Trades a single use enrollment token for a certificate signed for this computer. Traefik routes
+# https://<host>/enroll here and strips the prefix: GET /<token> returns a tar.gz, GET /<token>?format=json
+# returns JSON, GET /ca.cer returns the public CA certificate.
 
 import http.server
 import os
 import re
+import subprocess
 import sys
 import urllib.parse
 import openuem_enroll
@@ -37,7 +38,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         # Public: the admin browser must trust this CA to open the VNC proxy of an agent
         try:
             if url.path == "/ca.cer":
-                with open(os.path.join(om.CERTS_DIR, openuem_enroll.FILES["ca.cer"]), "rb") as f:
+                with open(os.path.join(om.CERTS_DIR, openuem_enroll.PUBLIC_FILES["ca.cer"]), "rb") as f:
                     self.reply(200, f.read(), "application/x-x509-ca-cert")
                 return
             match = TOKEN.match(url.path)
@@ -47,19 +48,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
             # The host and the NATS port change with configure-module: read them at each request
             env = om.read_env("environment")
-            if urllib.parse.parse_qs(url.query).get("format") == ["json"]:
-                body, ctype = openuem_enroll.bundle_json(env), "application/json"
-            else:
-                body, ctype = openuem_enroll.bundle_tar(env), "application/gzip"
-        except OSError:
-            # Certificates not created yet: the script reports a clear HTTP error and the token keeps its use
-            self.reply(503, b"certificates not ready\n")
+            files = openuem_enroll.enroll(match.group(1), env)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as ex:
+            # Pod stopped or certificates not created yet: the token stays valid for the next attempt
+            print(f"cannot sign the agent certificate: {ex}", file=sys.stderr)
+            self.reply(503, b"cannot sign the agent certificate, try again later\n")
             return
-        # Spent only now: a failure above keeps the use for the next attempt
-        if not openuem_enroll.use_token(match.group(1)):
+        if files is None:
             self.reply(404, b"unknown or expired token\n")
             return
-        self.reply(200, body, ctype)
+        if urllib.parse.parse_qs(url.query).get("format") == ["json"]:
+            self.reply(200, openuem_enroll.bundle_json(env, files), "application/json")
+        else:
+            self.reply(200, openuem_enroll.bundle_tar(env, files), "application/gzip")
 
     def log_message(self, fmt, *args):
         # The path holds the token: log the client and the status only
