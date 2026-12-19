@@ -1,7 +1,56 @@
 # Remote assistance
 
-Remote assistance opens the screen of a computer in the admin browser, through VNC. The browser
-connects straight to the agent. NS8 is not on the path.
+OpenUEM offers two ways to open the screen of a computer. RustDesk is the simplest with this
+module: no certificate to import, no DNS name per computer and no inbound port on the
+computers. VNC needs all three.
+
+## RustDesk
+
+The module can run a RustDesk ID server and relay. Turn on RustDesk server in Settings and save.
+The module writes the address of the server and its key in the global RustDesk settings of the
+console. The admin types nothing in the console.
+
+```mermaid
+flowchart LR
+    A["Admin computer<br/>RustDesk client"] -- "TCP P-1, P, P+1<br/>UDP P" --> S
+    C["Computer<br/>RustDesk client<br/>openuem-agent"] -- "TCP P-1, P, P+1<br/>UDP P" --> S
+    subgraph NS8
+        S["rustdesk-app<br/>hbbs and hbbr"]
+    end
+```
+
+The server uses a block of fixed ports around a base port P, 11116 by default. hbbs listens on
+P-1, P and P+2 in TCP and on P in UDP. hbbr listens on P+1 and P+3. The node opens all of them in
+the firewall. P+2 and P+3 are the WebSocket ports, unused for now.
+
+The block stays below 20000, out of the NS8 port allocator range. The first time, the module takes
+the first free block from 11116, by steps of 5. The save is refused when a port of the block is in
+use on the node, for example by another OpenUEM instance or by ns8-rustdesk, and the error
+proposes the next free block. The base port can change at any time: the console sends the
+address of the server to the computer at each session.
+
+Install the RustDesk client:
+
+- on each computer. When RustDesk is on, the enrollment commands of the Agents page install it
+  with the agent (`--rustdesk` for Linux, `-RustDesk` for Windows). The agent configures RustDesk
+  but does not install it.
+- once on the admin computer, from <https://rustdesk.com/download>. The link of the console gives
+  it the server and the key.
+
+The computers and the admin computer must reach the TCP and UDP ports of the block. A network
+that only lets 80 and 443 out blocks RustDesk.
+
+The console 0.12.0 puts the key in the `rustdesk://` link without escaping it, and the client
+reads a `+` as a space ([open-uem/openuem-console#508](https://github.com/open-uem/openuem-console/issues/508)).
+The module creates a key without `+` to avoid it. The key is in the backup.
+
+Turning RustDesk off stops the server, closes the ports and removes the global RustDesk settings
+the module wrote. A RustDesk setting saved for one tenant in the console wins over the global
+one.
+
+## VNC
+
+The admin browser connects straight to the agent through VNC. NS8 is not on the path.
 
 ```mermaid
 flowchart LR
@@ -59,11 +108,6 @@ Restart-Service openuem-agent
 
 `msiexec` with `/quiet` prints nothing, even when the file is missing: check the exit code, 0
 means installed. The agent reports the VNC server at its next report, hence the restart.
-
-### RustDesk
-
-RustDesk needs the RustDesk client on the computer and the RustDesk settings of the
-organization in the console.
 
 ## Trust the OpenUEM CA
 
