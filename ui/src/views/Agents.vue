@@ -625,6 +625,10 @@ export default {
   margin-bottom: $spacing-05;
 }
 
+.mg-bottom {
+  margin-bottom: $spacing-06;
+}
+
 .wide {
   max-width: none;
   margin-bottom: $spacing-05;
