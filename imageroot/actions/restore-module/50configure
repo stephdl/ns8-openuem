@@ -24,5 +24,6 @@ if owner:
     print(agent.SD_WARNING + f"NATS port {data['nats_port']} belongs to {owner} on this node: "
           f"remove {owner}, then save the settings of {os.environ['MODULE_ID']} to start it", file=sys.stderr)
     sys.exit(0)
+om.move_rustdesk_block(data, agent.redis_connect())
 response = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data=data)
 agent.assert_exp(response["exit_code"] == 0, "configure-module failed")

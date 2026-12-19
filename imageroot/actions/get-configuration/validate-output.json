@@ -5,7 +5,8 @@
     "type": "object",
     "required": ["host", "lets_encrypt", "nats_port", "org_name", "org_country", "org_province", "org_locality",
         "org_address", "admin_password_set", "user_domain", "access_group", "mail_from", "agents_domain", "agents_domain_default", "user_domains",
-        "smarthost_enabled", "agents_count", "running", "certs_locked", "route_missing"],
+        "smarthost_enabled", "agents_count", "running", "certs_locked", "route_missing",
+        "rustdesk_enabled", "rustdesk_port", "rustdesk_key"],
     "properties": {
         "host": {"type": "string"},
         "lets_encrypt": {"type": "boolean"},
@@ -26,6 +27,9 @@
         "agents_count": {"type": "integer", "description": "Enrolled agents, from the last apply when the module is stopped"},
         "running": {"type": "boolean", "description": "The database answered"},
         "certs_locked": {"type": "boolean", "description": "Host, NATS port and organization are read-only"},
+        "rustdesk_enabled": {"type": "boolean"},
+        "rustdesk_port": {"type": "integer", "description": "Saved base port, else the first free block"},
+        "rustdesk_key": {"type": "string", "description": "Public key of the RustDesk server, empty before the first start"},
         "route_missing": {"type": "boolean", "description": "A host is saved but this instance has no route, as after a clone"}
     }
 }

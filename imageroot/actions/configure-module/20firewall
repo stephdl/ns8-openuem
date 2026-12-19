@@ -7,7 +7,11 @@
 
 import os
 import agent
+import openuem_module as om
 
-port = os.environ["NATS_PORT"]
-# replace_ports closes the old port when the NATS port changes
-agent.assert_exp(agent.add_public_service(os.environ["MODULE_ID"], [f"{port}/tcp"], replace_ports=True))
+ports = [f"{os.environ['NATS_PORT']}/tcp"]
+if os.environ.get("RUSTDESK_ENABLED") == "1":
+    rustdesk_port = int(os.environ["RUSTDESK_PORT"])
+    ports += [f"{p}/tcp" for p in om.rustdesk_ports(rustdesk_port)] + [f"{rustdesk_port}/udp"]
+# replace_ports closes the ports that are no longer in the list
+agent.assert_exp(agent.add_public_service(os.environ["MODULE_ID"], ports, replace_ports=True))

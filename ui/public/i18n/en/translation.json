@@ -157,6 +157,18 @@
     "access_group_required": "Choose the access group",
     "access_group_not_found": "Group not found in this domain",
     "locked_by_agents": "Cannot change this while agents are enrolled",
-    "agents_count_unknown": "The module is not running, so the enrolled agents cannot be counted. Start it before changing this field"
+    "agents_count_unknown": "The module is not running, so the enrolled agents cannot be counted. Start it before changing this field",
+    "rustdesk_title": "Remote assistance with RustDesk",
+    "rustdesk_description": "Run a RustDesk ID and relay server in this module. The console sends its address and key to the computers: no certificate to import and no inbound port on the computers. Install the RustDesk client on the computers and on your own computer.",
+    "rustdesk_enabled": "RustDesk server",
+    "rustdesk_port": "RustDesk base port",
+    "rustdesk_port_helper": "The node opens TCP ports {tcpFirst} to {tcpLast} and UDP port {udp}. From {min} to {max}, outside the cluster port range",
+    "rustdesk_port_range": "Enter a port from 1025 to 19996",
+    "rustdesk_ports_in_use": "One of these ports is already in use on the node. Try {port}",
+    "rustdesk_ports_in_use_no_free": "One of these ports is already in use on the node, and no free block was found",
+    "rustdesk_id_server": "ID server",
+    "rustdesk_relay_server": "Relay server",
+    "rustdesk_key": "Key",
+    "port_in_rustdesk_block": "This port is in the RustDesk block of this module"
   }
 }

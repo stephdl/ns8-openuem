@@ -17,7 +17,9 @@
             "user_domain": "example.org",
             "access_group": "uem-admins",
             "mail_from": "noreply@uem.example.org",
-            "agents_domain": "example.org"
+            "agents_domain": "example.org",
+            "rustdesk_enabled": true,
+            "rustdesk_port": 11116
         }
     ],
     "type": "object",
@@ -49,6 +51,13 @@
             "type": "string",
             "description": "DNS domain of the computers. The admin browser opens <computer>.<domain> for remote assistance. Empty means the domain of host",
             "anyOf": [{"format": "hostname"}, {"maxLength": 0}]
+        },
+        "rustdesk_enabled": {"type": "boolean", "description": "Run a RustDesk ID and relay server for remote assistance"},
+        "rustdesk_port": {
+            "type": "integer",
+            "minimum": 1025,
+            "maximum": 19996,
+            "description": "Base port P of RustDesk: P-1 to P+3 TCP and P UDP. Missing takes the first free block from 11116"
         },
         "mail_from": {
             "type": "string",

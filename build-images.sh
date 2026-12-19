@@ -22,6 +22,7 @@ openuem_ocsp_responder_image="docker.io/openuem/openuem-ocsp-responder:0.12.0"
 postgres_image="docker.io/library/postgres:18.4"
 nats_image="docker.io/library/nats:2.15.3"
 dex_image="ghcr.io/dexidp/dex:v2.46.1"
+rustdesk_server_image="docker.io/rustdesk/rustdesk-server-s6:1.1.16"
 # Node.js 25+ no longer ships Corepack, install it from npm
 # renovate: datasource=npm packageName=corepack
 corepack_version=0.37.0
@@ -63,13 +64,13 @@ git_ref_file="$(mktemp)"
 printf '%s\n' "${git_ref}" > "${git_ref_file}"
 buildah add --chmod 0644 "${container}" "${git_ref_file}" /imageroot/pypkg/git-ref
 rm -f "${git_ref_file}"
-# The client port is a setting of the module, so no port is taken from the node allocator
+# The NATS and RustDesk ports are settings of the module, so no port is taken from the node allocator
 buildah config --entrypoint=/ \
     --label="org.nethserver.authorizations=traefik@node:routeadm node:fwadm cluster:accountconsumer" \
     --label="org.nethserver.tcp-ports-demand=4" \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.min-core=3.24.0" \
-    --label="org.nethserver.images=${openuem_console_image} ${openuem_worker_image} ${openuem_cert_manager_image} ${openuem_ocsp_responder_image} ${postgres_image} ${nats_image} ${dex_image}" \
+    --label="org.nethserver.images=${openuem_console_image} ${openuem_worker_image} ${openuem_cert_manager_image} ${openuem_ocsp_responder_image} ${postgres_image} ${nats_image} ${dex_image} ${rustdesk_server_image}" \
     "${container}"
 # Commit the image
 buildah commit "${container}" "${repobase}/${reponame}"

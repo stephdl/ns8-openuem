@@ -157,6 +157,18 @@
     "access_group_required": "Wählen Sie die Zugriffsgruppe",
     "access_group_not_found": "Gruppe in dieser Domäne nicht gefunden",
     "locked_by_agents": "Dies kann nicht geändert werden, solange Agenten registriert sind",
-    "agents_count_unknown": "Das Modul läuft nicht, daher können die registrierten Agenten nicht gezählt werden. Starten Sie es, bevor Sie dieses Feld ändern"
+    "agents_count_unknown": "Das Modul läuft nicht, daher können die registrierten Agenten nicht gezählt werden. Starten Sie es, bevor Sie dieses Feld ändern",
+    "rustdesk_title": "Fernwartung mit RustDesk",
+    "rustdesk_description": "Startet einen RustDesk-ID- und Relay-Server in diesem Modul. Die Konsole sendet Adresse und Schlüssel an die Computer: kein Zertifikat zu importieren und kein eingehender Port auf den Computern. Installieren Sie den RustDesk-Client auf den Computern und auf Ihrem eigenen Computer.",
+    "rustdesk_enabled": "RustDesk-Server",
+    "rustdesk_port": "RustDesk-Basisport",
+    "rustdesk_port_helper": "Der Knoten öffnet die TCP-Ports {tcpFirst} bis {tcpLast} und den UDP-Port {udp}. Von {min} bis {max}, außerhalb des Portbereichs des Clusters",
+    "rustdesk_port_range": "Geben Sie einen Port von 1025 bis 19996 ein",
+    "rustdesk_ports_in_use": "Einer dieser Ports wird auf dem Knoten bereits verwendet. Versuchen Sie {port}",
+    "rustdesk_ports_in_use_no_free": "Einer dieser Ports wird auf dem Knoten bereits verwendet, und es wurde kein freier Block gefunden",
+    "rustdesk_id_server": "ID-Server",
+    "rustdesk_relay_server": "Relay-Server",
+    "rustdesk_key": "Schlüssel",
+    "port_in_rustdesk_block": "Dieser Port gehört zum RustDesk-Block dieses Moduls"
   }
 }
