@@ -188,6 +188,8 @@
     "notifications_description": "OpenUEM envoie ses mails de notification par le serveur de messagerie du cluster.",
     "smarthost_missing_title": "Aucun serveur de messagerie configuré",
     "smarthost_missing_description": "Les mails de notification ne peuvent pas être envoyés tant que vous n'avez pas configuré le smarthost du cluster.",
+    "smarthost_configured_title": "Serveur de messagerie",
+    "smarthost_configured_description": "Les mails de notification sont envoyés via {host}, port {port}.",
     "go_to_smarthost": "Aller aux paramètres du smarthost",
     "mail_from": "Adresse de l'expéditeur",
     "mail_from_helper": "Laissez vide pour utiliser noreply@ suivi du nom d'hôte",

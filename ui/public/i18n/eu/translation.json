@@ -188,6 +188,8 @@
     "notifications_description": "OpenUEM-ek jakinarazpen-mezuak klusterraren posta-zerbitzariaren bidez bidaltzen ditu.",
     "smarthost_missing_title": "Ez dago posta-zerbitzaririk konfiguratuta",
     "smarthost_missing_description": "Jakinarazpen-mezuak ezin dira bidali klusterraren smarthost-a konfiguratu arte.",
+    "smarthost_configured_title": "Posta zerbitzaria",
+    "smarthost_configured_description": "Jakinarazpen-mezuak {host} bidez bidaltzen dira, {port} atakatik.",
     "go_to_smarthost": "Joan smarthost ezarpenetara",
     "mail_from": "Igorlearen helbidea",
     "mail_from_helper": "Utzi hutsik noreply@ eta ostalari-izena erabiltzeko",
