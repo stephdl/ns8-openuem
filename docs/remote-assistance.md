@@ -6,7 +6,7 @@ computers. VNC needs all three.
 
 ## RustDesk
 
-The module can run a RustDesk ID server and relay. Turn on RustDesk server in Settings and save.
+The module can run a RustDesk ID server and relay. Turn on RustDesk server in Settings, in its own section, and save.
 The module writes the address of the server and its key in the global RustDesk settings of the
 console. The admin types nothing in the console.
 
@@ -35,7 +35,8 @@ Install the RustDesk client:
   with the agent (`--rustdesk` for Linux, `-RustDesk` for Windows). The agent configures RustDesk
   but does not install it.
 - once on the admin computer, from <https://rustdesk.com/download>. The link of the console gives
-  it the server and the key.
+  it the server and the key. You can also enter the ID server, the relay server and the key
+  shown on the Agents page, under Settings, Network, ID/Relay server of the client.
 
 The computers and the admin computer must reach the TCP and UDP ports of the block. A network
 that only lets 80 and 443 out blocks RustDesk.
@@ -73,7 +74,7 @@ Four things must be true:
 ## DNS domain of the computers
 
 The console opens `<computer>.<DNS domain>`. The DNS domain is a setting of the module, in
-Settings, Advanced. Empty, it is the console host without its first label: `uem.example.org`
+Settings, in the Certificate values section. Empty, it is the console host without its first label: `uem.example.org`
 gives `example.org`.
 
 The name is also written in the certificate of the agent at admission. After a change,

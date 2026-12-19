@@ -2,7 +2,7 @@
     "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "configure-module input",
     "$id": "http://schema.nethserver.org/openuem/configure-module-input.json",
-    "description": "Configure OpenUEM. A request without host keeps the saved one.",
+    "description": "Configure OpenUEM. Every field is optional. A field missing from the request keeps its saved value, so a section of the UI can send only its own fields.",
     "examples": [
         {
             "host": "uem.example.org",
