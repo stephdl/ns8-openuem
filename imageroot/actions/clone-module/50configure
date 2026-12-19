@@ -7,7 +7,8 @@
 
 # A clone is a full copy: same host, same certificates, same database. On another node it starts at
 # once, without a route while the source owns the host. On the same node the source holds the NATS
-# port: the clone stays stopped until the source is removed and the settings of the clone are saved.
+# and enrollment ports: the clone stays stopped until the source is removed and the settings of the
+# clone are saved.
 
 import os
 import sys
@@ -28,7 +29,8 @@ if owner:
     if os.path.exists(units):
         # One line of unit names separated by spaces, see the core transfer-state action
         with open(units) as f:
-            pod_units = ("openuem.service", "dex-app.service", "rustdesk-app.service")
+            # The enrollment server has the enrollment port of the source too
+            pod_units = ("openuem.service", "dex-app.service", "rustdesk-app.service", "openuem-enroll.service")
             kept = [u for u in f.read().split() if u not in pod_units]
         with open(units, "w") as f:
             f.write(" ".join(kept) + "\n")

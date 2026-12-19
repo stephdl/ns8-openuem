@@ -64,7 +64,7 @@ git_ref_file="$(mktemp)"
 printf '%s\n' "${git_ref}" > "${git_ref_file}"
 buildah add --chmod 0644 "${container}" "${git_ref_file}" /imageroot/pypkg/git-ref
 rm -f "${git_ref_file}"
-# The NATS and RustDesk ports are settings of the module, so no port is taken from the node allocator
+# The NATS and RustDesk ports are settings and the enrollment port is chosen by the module: none comes from the node allocator
 buildah config --entrypoint=/ \
     --label="org.nethserver.authorizations=traefik@node:routeadm node:fwadm cluster:accountconsumer" \
     --label="org.nethserver.tcp-ports-demand=4" \

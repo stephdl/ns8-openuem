@@ -6,7 +6,6 @@
 #
 
 import json
-import os
 import sys
 import agent
 import openuem_enroll
@@ -28,7 +27,7 @@ if not openuem_enroll.HOSTNAME.match(hostname) or len(hostname) > 253:
     fail("hostname_format")
 seal_key = openuem_seal.load_public_key(data.get("public_key"))
 agent.assert_exp(om.certs_exist(), "the certificates are not created yet")
-pins = openuem_enroll.https_pins(os.environ["TRAEFIK_HOST"])
+thumbprint = om.ca_thumbprint()
 with openuem_enroll.store() as computers:
     # The agents table links an agent to its computer by name only
     if any(openuem_enroll.hostname_key(c["hostname"]) == openuem_enroll.hostname_key(hostname)
@@ -37,4 +36,4 @@ with openuem_enroll.store() as computers:
     computer = openuem_enroll.new_computer(computers, hostname, description)
     token, expires = computers.new_token(computer["id"])
 # The UI sends a key so the token does not land in clear in the task output kept by the core
-json.dump(openuem_seal.seal(openuem_enroll.enrollment(computer, token, expires, pins), seal_key), fp=sys.stdout)
+json.dump(openuem_seal.seal(openuem_enroll.enrollment(computer, token, expires, thumbprint), seal_key), fp=sys.stdout)

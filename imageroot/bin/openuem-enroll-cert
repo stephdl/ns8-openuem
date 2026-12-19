@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Issue the TLS certificate of the enrollment server when it is missing, expiring, for another host
+# or signed by an older CA. openuem-enroll.service runs it before each start.
+
+import os
+import sys
+import openuem_module as om
+
+if not om.certs_exist():
+    # First start: the server exits without a certificate and systemd runs this again once the CA exists
+    print("the OpenUEM CA does not exist yet, the enrollment certificate is not issued", file=sys.stderr)
+    sys.exit(0)
+host = os.environ["TRAEFIK_HOST"]
+if om.write_enroll_tls(host):
+    print(f"enrollment certificate issued for {host}", file=sys.stderr)

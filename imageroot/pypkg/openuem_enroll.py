@@ -4,7 +4,7 @@
 #
 
 # Enrollment of the agents. The admin declares each computer first. Its commands hold a single use token:
-# the script trades it at https://<host>/enroll/<token> for a certificate signed for this computer only.
+# the script trades it at https://<host>:<ENROLL_PORT>/<token> for a certificate signed for this computer only.
 # Standard library only: bin/openuem-enroll-server imports this file outside the agent environment.
 
 import base64
@@ -17,8 +17,6 @@ import os
 import re
 import secrets as pysecrets
 import shutil
-import ssl
-import socket
 import subprocess
 import tarfile
 import tempfile
@@ -328,45 +326,18 @@ def script_ref():
         return "main"
 
 
-def https_pins(host):
-    """Pins of the certificate Traefik serves for host: SPKI for curl, SHA-256 of the DER for PowerShell.
-
-    None when Traefik serves a certificate the clients already trust, as with Let's Encrypt.
-    """
-    ctx = ssl.create_default_context()
-    try:
-        with socket.create_connection(("127.0.0.1", 443), timeout=10) as sock:
-            with ctx.wrap_socket(sock, server_hostname=host):
-                return None
-    except ssl.SSLError:
-        pass
-    ctx = ssl._create_unverified_context()
-    with socket.create_connection(("127.0.0.1", 443), timeout=10) as sock:
-        with ctx.wrap_socket(sock, server_hostname=host) as tls:
-            der = tls.getpeercert(binary_form=True)
-    spki = subprocess.run(["openssl", "x509", "-inform", "der", "-pubkey", "-noout"], input=der,
-                          capture_output=True, check=True).stdout
-    spki_der = subprocess.run(["openssl", "pkey", "-pubin", "-outform", "der"], input=spki,
-                              capture_output=True, check=True).stdout
-    return {
-        "spki": "sha256//" + base64.b64encode(hashlib.sha256(spki_der).digest()).decode(),
-        "cert": hashlib.sha256(der).hexdigest().upper(),
-    }
-
-
-def enrollment(computer, token, expires, pins):
+def enrollment(computer, token, expires, thumbprint):
     """The install commands of a computer. They hold its token: show them once.
 
-    pins comes from https_pins(), called before the token is saved: if it fails, nothing is stored.
+    thumbprint is the SHA-256 of the OpenUEM CA: the script trusts the enrollment port through it,
+    so the commands do not depend on Traefik or Let's Encrypt.
     """
     host = os.environ["TRAEFIK_HOST"]
+    port = os.environ["ENROLL_PORT"]
     ref = script_ref()
     shell = (f"curl -fsSL {SCRIPTS}/{ref}/scripts/enroll.sh"
-             f" | OPENUEM_TOKEN='{token}' sh -s -- --server {host}")
-    ps_args = f"-Server '{host}'"
-    if pins:
-        shell += f" --pin '{pins['spki']}'"
-        ps_args += f" -CertHash '{pins['cert']}'"
+             f" | OPENUEM_TOKEN='{token}' sh -s -- --server {host} --port {port} --ca-sha256 {thumbprint}")
+    ps_args = f"-Server '{host}' -Port {port} -CaHash '{thumbprint}'"
     if os.environ.get("RUSTDESK_ENABLED") == "1":
         shell += " --rustdesk"
         ps_args += " -RustDesk"

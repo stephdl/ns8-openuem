@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# The enrollment left Traefik for its own TLS port: give one to an instance configured before.
+# 20restart then restarts openuem-enroll.service, and its ExecStartPre issues the certificate.
+# The core reloads the systemd units before the update scripts run.
+
+import os
+import random
+import subprocess
+import sys
+import time
+import agent
+import openuem_module as om
+
+if not os.environ.get("TRAEFIK_HOST") or os.environ.get("ENROLL_PORT"):
+    sys.exit(0)
+if subprocess.run(["systemctl", "--user", "-q", "is-enabled", "openuem.service"]).returncode != 0:
+    # A clone kept stopped: configure-module gives it a port when it starts
+    sys.exit(0)
+
+env = dict(os.environ)
+rustdesk_port = env.get("RUSTDESK_PORT") if env.get("RUSTDESK_ENABLED") == "1" else None
+rdb = agent.redis_connect()
+wdb = agent.redis_connect(privileged=True)
+# The core updates every instance at once: two of them can read Redis before either writes its port.
+# Each one publishes its port, waits a random time for the others, and moves on a clash. The first
+# to move frees the port for the other, so the loop ends.
+for attempt in range(5):
+    env["ENROLL_PORT"] = str(om.free_enroll_port(rdb, env["NATS_PORT"], rustdesk_port))
+    agent.set_env("ENROLL_PORT", env["ENROLL_PORT"])
+    # set_env writes the file only, and the core copies it to Redis when the whole update ends
+    wdb.hset(f"module/{os.environ['MODULE_ID']}/environment", "ENROLL_PORT", env["ENROLL_PORT"])
+    time.sleep(random.uniform(1, 4))
+    owner = om.port_used_by_other_module(rdb, env["ENROLL_PORT"], os.environ["MODULE_ID"], os.environ["NODE_ID"])
+    if not owner:
+        break
+    print(f"enrollment port {env['ENROLL_PORT']} also taken by {owner}, choosing another one", file=sys.stderr)
+else:
+    agent.assert_exp(False, "no enrollment port free of other instances after 5 attempts")
+agent.assert_exp(agent.add_public_service(os.environ["MODULE_ID"], om.public_ports(env), replace_ports=True))
+print(f"enrollment port {env['ENROLL_PORT']} allocated and opened", file=sys.stderr)

@@ -34,5 +34,6 @@ rustdesk_on = data.get("rustdesk_enabled", os.environ.get("RUSTDESK_ENABLED") ==
 rustdesk_port = data.get("rustdesk_port") or int(os.environ.get("RUSTDESK_PORT") or 0)
 if rustdesk_on and rustdesk_port and port in om.rustdesk_ports(rustdesk_port):
     fail("port_in_rustdesk_block")
-if om.port_listening(port):
+# Our own enrollment server listens on ENROLL_PORT: 10save moves it instead
+if om.port_listening(port) and str(port) != os.environ.get("ENROLL_PORT"):
     fail("port_in_use")
