@@ -7,6 +7,7 @@
 
 import os
 import shutil
+import openuem_enroll
 import openuem_module as om
 
 # 05validate_lock refused the change when agents are enrolled. Here, a change of the certificate
@@ -17,6 +18,7 @@ if om.certs_exist() and old and old != values:
     om.log(f"certificate fields changed, the certificates are created again for {values['TRAEFIK_HOST']}")
     shutil.rmtree(om.CERTS_DIR)
     shutil.rmtree(om.NATS_DIR, ignore_errors=True)
+    openuem_enroll.forget_certificates()
     open(om.RESTART_NEEDED, "w").close()
 om.write_cert_signature(values)
 if om.write_dex_tls(values["TRAEFIK_HOST"]):

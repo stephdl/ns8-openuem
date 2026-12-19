@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import os
+import sys
+import agent
+import openuem_enroll
+import openuem_module as om
+import openuem_seal
+
+data = json.load(sys.stdin)
+seal_key = openuem_seal.load_public_key(data.get("public_key"))
+agent.assert_exp(om.certs_exist(), "the certificates are not created yet")
+pins = openuem_enroll.https_pins(os.environ["TRAEFIK_HOST"])
+with openuem_enroll.store() as computers:
+    computer = computers.get(data["id"])
+    agent.assert_exp(computer is not None, "unknown computer")
+    # The current certificate stays valid until the computer enrolls again with the new token
+    token, expires = computers.new_token(computer["id"])
+json.dump(openuem_seal.seal(openuem_enroll.enrollment(computer, token, expires, pins), seal_key), fp=sys.stdout)

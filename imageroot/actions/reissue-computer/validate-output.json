@@ -1,0 +1,74 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "reissue-computer output",
+    "$id": "http://schema.nethserver.org/openuem/reissue-computer-output.json",
+    "description": "Install commands of the computer, sealed when the request carried a public key",
+    "oneOf": [
+        {
+            "type": "object",
+            "required": [
+                "id",
+                "hostname",
+                "nats_server",
+                "agent_version",
+                "expires",
+                "shell",
+                "powershell"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "nats_server": {
+                    "type": "string",
+                    "description": "host:port where the agents connect"
+                },
+                "agent_version": {
+                    "type": "string"
+                },
+                "expires": {
+                    "type": "integer",
+                    "description": "Unix time when the token expires"
+                },
+                "shell": {
+                    "type": "string",
+                    "description": "Linux command, run as root"
+                },
+                "powershell": {
+                    "type": "string",
+                    "description": "Windows command, run as administrator"
+                }
+            }
+        },
+        {
+            "type": "object",
+            "required": [
+                "sealed"
+            ],
+            "properties": {
+                "sealed": {
+                    "type": "object",
+                    "required": [
+                        "key",
+                        "iv",
+                        "data"
+                    ],
+                    "properties": {
+                        "key": {
+                            "type": "string"
+                        },
+                        "iv": {
+                            "type": "string"
+                        },
+                        "data": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    ]
+}
