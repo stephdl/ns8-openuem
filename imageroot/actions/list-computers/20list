@@ -17,7 +17,7 @@ def read_agents():
     try:
         if not om.db_ready():
             return None
-        out = om.psql("SELECT coalesce(json_agg(json_build_object('hostname', hostname, 'os', os,"
+        out = om.psql("SELECT coalesce(json_agg(json_build_object('hostname', coalesce(hostname, ''), 'os', coalesce(os, ''),"
                       " 'last_contact', extract(epoch FROM last_contact)::bigint, 'status', agent_status)"
                       " ORDER BY last_contact DESC NULLS LAST), '[]') FROM agents;")
         return json.loads(out or "[]")

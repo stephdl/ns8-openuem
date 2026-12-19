@@ -54,6 +54,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             print(f"cannot sign the agent certificate: {ex}", file=sys.stderr)
             self.reply(503, b"cannot sign the agent certificate, try again later\n")
             return
+        except Exception as ex:
+            # Corrupt store or missing setting: answer anyway, an empty reply looks like a network error
+            print(f"enrollment failed: {ex!r}", file=sys.stderr)
+            self.reply(503, b"cannot sign the agent certificate, try again later\n")
+            return
         if files is None:
             self.reply(404, b"unknown or expired token\n")
             return

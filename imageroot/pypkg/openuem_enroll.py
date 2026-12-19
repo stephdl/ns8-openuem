@@ -169,11 +169,9 @@ def sign_certificate(env, computer):
               ' --description "$DESCRIPTION" --cacert /ca/ca.cer --cakey /ca/ca.key --dburl "$DATABASE_URL"')
     values = {
         "CERT_NAME": AGENT_CERT_NAME,
-        "ORGNAME": env.get("ORG_NAME", ""),
-        "COUNTRY": env.get("ORG_COUNTRY", ""),
-        "ORGPROVINCE": env.get("ORG_PROVINCE", ""),
-        "ORGLOCALITY": env.get("ORG_LOCALITY", ""),
-        "ORGADDRESS": env.get("ORG_ADDRESS", ""),
+        **{name: env.get(key, om.CERT_DEFAULTS[key]) for name, key in (
+            ("ORGNAME", "ORG_NAME"), ("COUNTRY", "ORG_COUNTRY"), ("ORGPROVINCE", "ORG_PROVINCE"),
+            ("ORGLOCALITY", "ORG_LOCALITY"), ("ORGADDRESS", "ORG_ADDRESS"))},
         "OCSP": f"http://{env['TRAEFIK_HOST']}/ocsp",
         "DESCRIPTION": f"{computer['hostname']} enrolled from NS8",
     }
@@ -234,6 +232,17 @@ def restart_nats():
                     "try-restart", "nats-app.service"], check=False)
 
 
+def cancel_serial(computer, serial):
+    """Revoke a certificate signed for a computer removed or revoked meanwhile. Call it under the store lock."""
+    try:
+        revoke_serial(serial, REASON_CESSATION, "computer removed or revoked during enrollment")
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as ex:
+        om.log(f"cannot revoke the certificate {serial} of a computer removed or revoked meanwhile: {ex}")
+        if computer:
+            # Retried by the next revoke or enrollment of this computer
+            computer.setdefault("stale_serials", []).append(serial)
+
+
 def enroll(token, env):
     """Trade a token for the files of the agent. None when the token is refused.
 
@@ -255,17 +264,16 @@ def enroll(token, env):
         current = data.get(computer["id"])
         # Removed or revoked while the certificate was signed: the new one must not work
         cancelled = not current or (current.get("revoked") or 0) >= taken_at
-        if not cancelled:
-            old = current.get("serial")
-            if old and old != serial:
-                # Kept until revoked, so a failure here is retried later instead of forgotten
-                current.setdefault("stale_serials", []).append(old)
-            current.update(serial=serial, enrolled=int(time.time()), revoked=None)
-            # No NATS restart here: the computer connects in a few seconds with the new certificate
-            revoke_stale(current)
-    if cancelled:
-        revoke_serial(serial, REASON_CESSATION, "computer removed or revoked during enrollment")
-        return None
+        if cancelled:
+            cancel_serial(current, serial)
+            return None
+        old = current.get("serial")
+        if old and old != serial:
+            # Kept until revoked, so a failure here is retried later instead of forgotten
+            current.setdefault("stale_serials", []).append(old)
+        current.update(serial=serial, enrolled=int(time.time()), revoked=None)
+        # No NATS restart here: the computer connects in a few seconds with the new certificate
+        revoke_stale(current)
     files["agent.cer"] = cer
     files["agent.key"] = key
     return files
