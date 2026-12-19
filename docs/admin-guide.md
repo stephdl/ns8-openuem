@@ -19,20 +19,27 @@ The output of the command returns the instance name, for example `openuem1`.
 **Status** shows the services, the number of enrolled agents, a link to the console, the
 images and the volumes.
 
-**Agents** shows the NATS address of the agents and the install commands for Linux and
-Windows. It also links to the OpenUEM CA certificate, for remote assistance.
+**Agents** shows the NATS address of the agents, the list of computers with their install
+commands for Linux and Windows, and the RustDesk ID server, relay server and key to enter in
+the RustDesk client of the admin computer. It also links to the OpenUEM CA certificate, for
+remote assistance in the browser.
 
-**Settings** holds the host, Let's Encrypt, the admin password, single sign-on, the RustDesk
-server (see [remote assistance](remote-assistance.md#rustdesk)), the sender of the
-notifications, and in Advanced the NATS port, the organization and the DNS domain of the
-computers.
+**Settings** is split into sections that each have their own Save: Console (host and Let's
+Encrypt), Administrator (password), single sign-on, remote assistance with RustDesk (see
+[remote assistance](remote-assistance.md#rustdesk)), Notifications (sender address) and
+Certificate values (NATS port, organization, country and DNS domain of the computers). A Save
+changes only the values of its own section. The other sections keep what you typed.
 
 The daily work on the computers happens in the OpenUEM console, at `https://<host>/`.
 
 ## First configuration
 
-Fill in **Settings**, or from the command line send at least `host`, `admin_password`,
-`org_name` and `org_country`:
+On a new instance, **Settings** shows only Console, Certificate values and Administrator,
+with one Save. Single sign-on, RustDesk and Notifications appear after the first save. A
+warning says that the host, NATS port, organization, country and DNS domain of the computers
+cannot change once a computer is enrolled, so choose them with care.
+
+From the command line, send at least `host`, `admin_password`, `org_name` and `org_country`:
 
 ```sh
 api-cli run module/openuem1/configure-module --data '{"host": "uem.example.org", "lets_encrypt": false, "admin_password": "Admin-pass-2026", "org_name": "Example", "org_country": "FR"}'
