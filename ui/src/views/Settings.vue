@@ -38,29 +38,15 @@
         </cv-column>
       </cv-row>
       <cv-row>
-        <cv-column class="page-subtitle">
-          <h4>{{ $t("settings.console_title") }}</h4>
-        </cv-column>
-      </cv-row>
-      <cv-row>
         <cv-column>
           <cv-tile light>
             <cv-form @submit.prevent="saveSection('first')">
+              <h4 class="subsection-title">
+                {{ $t("settings.console_title") }}
+              </h4>
               <p class="section-description maxwidth">
-                {{
-                  isConfigured
-                    ? $t("settings.console_description")
-                    : $t("settings.console_description_first")
-                }}
+                {{ $t("settings.console_description_first") }}
               </p>
-              <NsInlineNotification
-                v-if="routeMissing && isConfigured"
-                kind="warning"
-                :title="$t('settings.route_missing_title')"
-                :description="$t('settings.route_missing_description')"
-                :showCloseButton="false"
-                class="maxwidth"
-              />
               <NsTextInput
                 :label="$t('settings.host')"
                 placeholder="openuem.example.org"
@@ -99,29 +85,12 @@
                   $t("settings.enabled")
                 }}</template>
               </NsToggle>
-            </cv-form>
-          </cv-tile>
-        </cv-column>
-      </cv-row>
-      <cv-row>
-        <cv-column class="page-subtitle">
-          <h4>{{ $t("settings.certs_title") }}</h4>
-        </cv-column>
-      </cv-row>
-      <cv-row>
-        <cv-column>
-          <cv-tile light>
-            <cv-form @submit.prevent="saveSection('certs')">
+              <h4 class="subsection-title">
+                {{ $t("settings.certs_title") }}
+              </h4>
               <p class="section-description maxwidth">
                 {{ $t("settings.certs_description") }}
               </p>
-              <NsInlineNotification
-                kind="warning"
-                :title="$t('settings.certs_final_title')"
-                :description="$t('settings.certs_final_description')"
-                :showCloseButton="false"
-                class="maxwidth"
-              />
               <NsTextInput
                 type="number"
                 min="1024"
@@ -168,19 +137,9 @@
                 class="mg-bottom maxwidth"
                 ref="agents_domain"
               />
-            </cv-form>
-          </cv-tile>
-        </cv-column>
-      </cv-row>
-      <cv-row>
-        <cv-column class="page-subtitle">
-          <h4>{{ $t("settings.admin_title") }}</h4>
-        </cv-column>
-      </cv-row>
-      <cv-row>
-        <cv-column>
-          <cv-tile light>
-            <cv-form @submit.prevent="saveSection('first')">
+              <h4 class="subsection-title">
+                {{ $t("settings.admin_title") }}
+              </h4>
               <i18n
                 path="settings.admin_description"
                 tag="p"
@@ -228,30 +187,31 @@
                 :disabled="isBusy('admin')"
                 class="mg-bottom maxwidth"
               />
+              <NsInlineNotification
+                kind="warning"
+                :title="$t('settings.certs_final_note')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <cv-row v-if="errorSection === 'first' && error.configureModule">
+                <cv-column>
+                  <NsInlineNotification
+                    kind="error"
+                    :title="$t('action.configure-module')"
+                    :description="error.configureModule"
+                    :showCloseButton="false"
+                  />
+                </cv-column>
+              </cv-row>
+              <NsButton
+                kind="primary"
+                :icon="Save20"
+                :loading="isSaving('first')"
+                :disabled="stillLoading"
+                >{{ $t("settings.save") }}</NsButton
+              >
             </cv-form>
           </cv-tile>
-        </cv-column>
-      </cv-row>
-      <cv-row v-if="errorSection === 'first' && error.configureModule">
-        <cv-column>
-          <NsInlineNotification
-            kind="error"
-            :title="$t('action.configure-module')"
-            :description="error.configureModule"
-            :showCloseButton="false"
-          />
-        </cv-column>
-      </cv-row>
-      <cv-row>
-        <cv-column>
-          <NsButton
-            kind="primary"
-            :icon="Save20"
-            :loading="isSaving('first')"
-            :disabled="stillLoading"
-            @click="saveSection('first')"
-            >{{ $t("settings.save") }}</NsButton
-          >
         </cv-column>
       </cv-row>
     </template>
@@ -318,6 +278,20 @@
                   $t("settings.enabled")
                 }}</template>
               </NsToggle>
+              <NsInlineNotification
+                v-if="
+                  saved.console &&
+                  saved.console.lets_encrypt &&
+                  !isLetsEncryptEnabled
+                "
+                kind="warning"
+                :title="
+                  core.$t('apps_lets_encrypt.lets_encrypt_disabled_warning')
+                "
+                :description="letsEncryptWarningDescription"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
               <cv-row
                 v-if="errorSection === 'console' && error.configureModule"
               >
@@ -334,7 +308,7 @@
                 kind="primary"
                 :icon="Save20"
                 :loading="isSaving('console')"
-                :disabled="stillLoading"
+                :disabled="stillLoading || !isDirty('console')"
                 >{{ $t("settings.save") }}</NsButton
               >
             </cv-form>
@@ -411,7 +385,9 @@
                 kind="primary"
                 :icon="Save20"
                 :loading="isSaving('admin')"
-                :disabled="stillLoading || !isAdminPasswordActive"
+                :disabled="
+                  stillLoading || !isAdminPasswordActive || !isDirty('admin')
+                "
                 >{{ $t("settings.save") }}</NsButton
               >
             </cv-form>
@@ -488,7 +464,7 @@
                 kind="primary"
                 :icon="Save20"
                 :loading="isSaving('sso')"
-                :disabled="stillLoading"
+                :disabled="stillLoading || !isDirty('sso')"
                 >{{ $t("settings.save") }}</NsButton
               >
             </cv-form>
@@ -565,7 +541,7 @@
                 kind="primary"
                 :icon="Save20"
                 :loading="isSaving('rustdesk')"
-                :disabled="stillLoading"
+                :disabled="stillLoading || !isDirty('rustdesk')"
                 >{{ $t("settings.save") }}</NsButton
               >
             </cv-form>
@@ -584,6 +560,19 @@
               <p class="section-description maxwidth">
                 {{ $t("settings.notifications_description") }}
               </p>
+              <NsInlineNotification
+                v-if="smarthostEnabled"
+                kind="info"
+                :title="$t('settings.smarthost_info_title')"
+                :description="
+                  $t('settings.smarthost_info_description', {
+                    host: smarthostHost,
+                    port: smarthostPort,
+                  })
+                "
+                :showCloseButton="false"
+                class="maxwidth"
+              />
               <NsInlineNotification
                 v-if="!smarthostEnabled"
                 kind="warning"
@@ -620,7 +609,7 @@
                 kind="primary"
                 :icon="Save20"
                 :loading="isSaving('notifications')"
-                :disabled="stillLoading"
+                :disabled="stillLoading || !isDirty('notifications')"
                 >{{ $t("settings.save") }}</NsButton
               >
             </cv-form>
@@ -732,7 +721,7 @@
                   kind="primary"
                   :icon="Save20"
                   :loading="isSaving('certs')"
-                  :disabled="stillLoading"
+                  :disabled="stillLoading || !isDirty('certs')"
                   >{{ $t("settings.save") }}</NsButton
                 >
               </template>
@@ -824,6 +813,11 @@ export default {
       groupsKey: 0,
       mailFrom: "",
       smarthostEnabled: true,
+      smarthostHost: "",
+      smarthostPort: 0,
+      // Last loaded or saved values per section, to tell which section has unsaved edits
+      saved: {},
+      status: null,
       isRustdeskEnabled: false,
       rustdeskPort: 0,
       rustdeskSaved: false,
@@ -919,6 +913,16 @@ export default {
         },
       ];
     },
+    letsEncryptWarningDescription() {
+      // Without the node name the core text would show "{node}" as is
+      if (!this.status) {
+        return undefined;
+      }
+      return this.core.$t(
+        "apps_lets_encrypt.lets_encrypt_disabled_warning_description",
+        { node: this.status.node_ui_name || this.status.node }
+      );
+    },
     isAdminPasswordActive() {
       // Before the first load, every module looks unconfigured
       // A reload after a section save must not unmount a password typed in the admin section
@@ -930,6 +934,7 @@ export default {
   },
   created() {
     this.getConfiguration();
+    this.getStatus();
   },
   beforeRouteEnter(to, from, next) {
     next((vm) => {
@@ -952,6 +957,58 @@ export default {
         (this.loading.configureModule &&
           (this.savingSection === section || this.savingSection === "first"))
       );
+    },
+    // Compares the live fields with the last loaded or saved values
+    isDirty(section) {
+      if (section === "admin") {
+        return this.adminPassword !== "";
+      }
+      const s = this.saved[section];
+      if (!s) {
+        return false;
+      }
+      switch (section) {
+        case "console":
+          return (
+            this.host !== s.host || this.isLetsEncryptEnabled !== s.lets_encrypt
+          );
+        case "certs":
+          return (
+            this.natsPort !== s.nats_port ||
+            this.orgName !== s.org_name ||
+            this.orgCountry !== s.org_country ||
+            this.agentsDomain !== s.agents_domain
+          );
+        case "notifications":
+          return this.mailFrom !== s.mail_from;
+        case "rustdesk":
+          return (
+            this.isRustdeskEnabled !== s.rustdesk_enabled ||
+            (this.isRustdeskEnabled && this.rustdeskPort !== s.rustdesk_port)
+          );
+        case "sso":
+          // Empty while the combo boxes are being filled after a load
+          if (!this.userDomain) {
+            return false;
+          }
+          return (
+            this.userDomain !== s.user_domain ||
+            (!this.loading.listDomainGroups &&
+              (this.isSsoOn ? this.accessGroup : "") !== s.access_group)
+          );
+      }
+      return false;
+    },
+    getStatus() {
+      this.runModuleTask({
+        action: "get-status",
+        completed: (output) => {
+          this.status = output;
+        },
+        // Settings works without it, only the warning loses the node name
+        aborted: () => {},
+        failed: () => {},
+      });
     },
     isPort(value) {
       return Number.isInteger(value) && value >= 1024 && value <= 65535;
@@ -992,10 +1049,16 @@ export default {
       this.routeMissing = config.route_missing;
       this.adminPasswordSet = config.admin_password_set;
       this.smarthostEnabled = config.smarthost_enabled;
+      this.smarthostHost = config.smarthost_host;
+      this.smarthostPort = config.smarthost_port;
       this.agentsDomainDefault = config.agents_domain_default;
       if (has("console")) {
         this.host = config.host;
         this.isLetsEncryptEnabled = config.lets_encrypt;
+        this.$set(this.saved, "console", {
+          host: config.host,
+          lets_encrypt: config.lets_encrypt,
+        });
       }
       if (has("certs")) {
         this.natsPort = config.nats_port;
@@ -1007,14 +1070,25 @@ export default {
           ? browserCountry()
           : config.org_country;
         this.agentsDomain = config.agents_domain;
+        this.$set(this.saved, "certs", {
+          nats_port: config.nats_port,
+          org_name: config.org_name,
+          org_country: config.org_country,
+          agents_domain: config.agents_domain,
+        });
       }
       if (has("notifications")) {
         this.mailFrom = config.mail_from;
+        this.$set(this.saved, "notifications", { mail_from: config.mail_from });
       }
       if (has("rustdesk")) {
         this.isRustdeskEnabled = config.rustdesk_enabled;
         this.rustdeskSaved = config.rustdesk_enabled;
         this.rustdeskPort = config.rustdesk_port;
+        this.$set(this.saved, "rustdesk", {
+          rustdesk_enabled: config.rustdesk_enabled,
+          rustdesk_port: config.rustdesk_port,
+        });
       }
       this.isLoaded = true;
       this.loading.getConfiguration = false;
@@ -1033,6 +1107,10 @@ export default {
           })),
         ];
         this.pendingAccessGroup = config.access_group;
+        this.$set(this.saved, "sso", {
+          user_domain: config.user_domain || NO_DOMAIN,
+          access_group: config.access_group || "",
+        });
         this.comboKey++;
         // Reset first so the domain watcher fires again and reloads the groups
         this.userDomain = "";
@@ -1251,6 +1329,10 @@ export default {
       return data;
     },
     saveSection(section) {
+      // Enter submits the form even when the Save button is disabled
+      if (section !== "first" && !this.isDirty(section)) {
+        return;
+      }
       if (this.stillLoading || !this.validateSection(section)) {
         return;
       }
@@ -1304,6 +1386,14 @@ export default {
 
 .section-description {
   margin-bottom: $spacing-05;
+}
+
+.subsection-title {
+  margin-bottom: $spacing-03;
+}
+
+.subsection-title:not(:first-child) {
+  margin-top: $spacing-07;
 }
 
 .locked-value {
