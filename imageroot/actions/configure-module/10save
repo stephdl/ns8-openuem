@@ -28,6 +28,16 @@ for field, key in (("user_domain", "USER_DOMAIN"), ("access_group", "ACCESS_GROU
                    ("agents_domain", "AGENTS_DOMAIN")):
     if field in data:
         env[key] = data[field]
+if "rustdesk_enabled" in data:
+    env["RUSTDESK_ENABLED"] = "1" if data["rustdesk_enabled"] else ""
+if "rustdesk_port" in data:
+    env["RUSTDESK_PORT"] = str(data["rustdesk_port"])
+if env.get("RUSTDESK_ENABLED", os.environ.get("RUSTDESK_ENABLED")) == "1":
+    if not env.get("RUSTDESK_PORT", os.environ.get("RUSTDESK_PORT")):
+        port = om.free_rustdesk_port(agent.redis_connect(), env.get("NATS_PORT", os.environ.get("NATS_PORT")))
+        agent.assert_exp(port is not None, "no free block of RustDesk ports below 20000")
+        env["RUSTDESK_PORT"] = str(port)
+    om.write_rustdesk_keys()
 # The console reaches the agents at <hostname>.<domain>. Empty: the domain of the host, like the DNS check
 # of the agents worker, so it follows a host change
 env["CONSOLE_DOMAIN"] = om.agents_domain(env.get("AGENTS_DOMAIN", os.environ.get("AGENTS_DOMAIN", "")), data["host"])
@@ -39,8 +49,10 @@ if "TZ" not in os.environ:
         env["TZ"] = "UTC"
 
 # Values read by the systemd units: a change restarts the pod in 80start_services
-unit_keys = ["TRAEFIK_HOST", "NATS_PORT", "TZ", "CONSOLE_DOMAIN"] + list(om.CERT_FIELDS.values())
-if any(env.get(k, os.environ.get(k)) != os.environ.get(k) for k in unit_keys):
+unit_keys = ["TRAEFIK_HOST", "NATS_PORT", "TZ", "CONSOLE_DOMAIN", "RUSTDESK_ENABLED", "RUSTDESK_PORT"]
+unit_keys += list(om.CERT_FIELDS.values())
+# A missing value and an empty one are the same for the units, as RUSTDESK_ENABLED after an update
+if any((env.get(k, os.environ.get(k)) or "") != (os.environ.get(k) or "") for k in unit_keys):
     open(om.RESTART_NEEDED, "w").close()
 
 for key, value in env.items():

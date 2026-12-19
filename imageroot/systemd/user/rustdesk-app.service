@@ -1,0 +1,37 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# RustDesk ID server (hbbs) and relay (hbbr). Enabled only when RustDesk is on in the settings.
+
+[Unit]
+Description=Podman rustdesk-app.service
+BindsTo=openuem.service
+After=openuem.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/rustdesk-app.pid %t/rustdesk-app.ctr-id
+# PORT moves hbbs to P-1, P, P+2 and hbbr to P+1, P+3. RELAY is the relay address given to the clients.
+# ENCRYPTED_ONLY refuses the clients without the key of state/rustdesk/id_ed25519.pub.
+ExecStart=/bin/bash -c 'exec /usr/bin/podman run --conmon-pidfile %t/rustdesk-app.pid \
+    --cidfile %t/rustdesk-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/openuem.pod-id --replace -d --name rustdesk-app \
+    --env PORT=$${RUSTDESK_PORT} \
+    --env RELAY=$${TRAEFIK_HOST}:$$(($${RUSTDESK_PORT} + 1)) \
+    --env ENCRYPTED_ONLY=1 \
+    --volume ./rustdesk:/data:Z \
+    $${RUSTDESK_SERVER_S6_IMAGE}'
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/rustdesk-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/rustdesk-app.ctr-id
+PIDFile=%t/rustdesk-app.pid
+Type=forking
+SyslogIdentifier=%u
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import os
+import subprocess
+import sys
+import agent
+import openuem_module as om
+
+agent.set_weight(os.path.basename(__file__), 0)
+
+data = om.configure_request()
+env = os.environ
+enabled = data.get("rustdesk_enabled", env.get("RUSTDESK_ENABLED") == "1")
+port = data.get("rustdesk_port")
+if port is None and env.get("RUSTDESK_PORT", "").isdigit():
+    # Turned on again without a port: the saved block may have been taken in the meantime
+    port = int(env["RUSTDESK_PORT"])
+if not enabled or port is None:
+    # Without a saved port, 10save takes the first free block
+    sys.exit(0)
+
+nats_port = data.get("nats_port") or int(env.get("NATS_PORT") or om.DEFAULT_NATS_PORT)
+# Our running pod publishes the saved block, even when the RustDesk container is down: not busy for us
+own_port = None
+if env.get("RUSTDESK_ENABLED") == "1" and env.get("RUSTDESK_PORT", "").isdigit() and \
+        subprocess.run(["systemctl", "--user", "-q", "is-active", "openuem.service"]).returncode == 0:
+    own_port = int(env["RUSTDESK_PORT"])
+rdb = agent.redis_connect()
+if om.rustdesk_block_free(rdb, port, nats_port, own_port):
+    sys.exit(0)
+# The next free block after the refused one, else the first free block of the range
+suggestion = om.free_rustdesk_port(rdb, nats_port, port + 5, own_port) or \
+    om.free_rustdesk_port(rdb, nats_port, own_port=own_port)
+agent.set_status("validation-failed")
+# The UI shows the suggested port in the error message
+json.dump([{"field": "rustdesk_port", "parameter": "rustdesk_port", "value": port, "error": "rustdesk_ports_in_use",
+            "suggested_port": suggestion or ""}], fp=sys.stdout)
+sys.exit(7)

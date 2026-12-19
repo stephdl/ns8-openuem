@@ -28,10 +28,12 @@ if owner:
     if os.path.exists(units):
         # One line of unit names separated by spaces, see the core transfer-state action
         with open(units) as f:
-            kept = [u for u in f.read().split() if u not in ("openuem.service", "dex-app.service")]
+            pod_units = ("openuem.service", "dex-app.service", "rustdesk-app.service")
+            kept = [u for u in f.read().split() if u not in pod_units]
         with open(units, "w") as f:
             f.write(" ".join(kept) + "\n")
     sys.exit(0)
 
+om.move_rustdesk_block(data, agent.redis_connect())
 response = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data=data)
 agent.assert_exp(response["exit_code"] == 0, "configure-module failed")

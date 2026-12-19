@@ -22,8 +22,9 @@ images and the volumes.
 **Agents** shows the NATS address of the agents and the install commands for Linux and
 Windows. It also links to the OpenUEM CA certificate, for remote assistance.
 
-**Settings** holds the host, Let's Encrypt, the admin password, single sign-on, the sender of
-the notifications, and in Advanced the NATS port, the organization and the DNS domain of the
+**Settings** holds the host, Let's Encrypt, the admin password, single sign-on, the RustDesk
+server (see [remote assistance](remote-assistance.md#rustdesk)), the sender of the
+notifications, and in Advanced the NATS port, the organization and the DNS domain of the
 computers.
 
 The daily work on the computers happens in the OpenUEM console, at `https://<host>/`.
@@ -150,7 +151,8 @@ off. The agent reports every 60 minutes: restart it to see the change at once.
 
 ## Backup, restore and clone
 
-The module backup holds the secrets, the certificates and a dump of the OpenUEM database. The
+The module backup holds the secrets, the certificates, the RustDesk key and a dump of the OpenUEM
+database. The
 dump is taken at each backup and removed after it. The module must run during the backup, or
 the backup fails.
 
@@ -187,7 +189,7 @@ changed its database schema.
 remove-module --no-preserve openuem1
 ```
 
-The module closes the NATS port and releases the user domain. The agents stay installed on the
+The module closes the NATS and RustDesk ports and releases the user domain. The agents stay installed on the
 computers and try to reconnect. Remove them from the computers by hand.
 
 ## Troubleshooting

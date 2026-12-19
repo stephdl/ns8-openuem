@@ -31,5 +31,17 @@
       ],
       "automerge": false
     }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The RustDesk client version installed by the enrollment scripts",
+      "fileMatch": [
+        "^scripts/enroll\\.(sh|ps1)$"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+?) depName=(?<depName>\\S+)\\s*\\n\\s*\\$?\\w+\\s*=\\s*'?(?<currentValue>[^'\\s]+)"
+      ]
+    }
   ]
 }
