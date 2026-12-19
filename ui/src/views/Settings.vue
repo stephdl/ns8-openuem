@@ -395,6 +395,17 @@ const NO_DOMAIN = "-";
 // Same range as the backend: the five TCP ports stay below the cluster port range
 const RUSTDESK_PORT_MIN = 1025;
 const RUSTDESK_PORT_MAX = 19996;
+
+// Likely region of the browser language: "fr" gives FR, "en" gives US. Only a proposal
+function browserCountry() {
+  try {
+    const region = new Intl.Locale(navigator.language).maximize().region;
+    return /^[A-Z]{2}$/.test(region) ? region : "";
+  } catch (e) {
+    return "";
+  }
+}
+
 // Fields inside the advanced section: it must open before one of them gets the focus
 const ADVANCED_FIELDS = [
   "nats_port",
@@ -598,7 +609,11 @@ export default {
       this.isLetsEncryptEnabled = config.lets_encrypt;
       this.natsPort = config.nats_port;
       this.orgName = config.org_name;
-      this.orgCountry = config.org_country;
+      this.orgCountry = config.org_country || browserCountry();
+      // First configure: the country is required, show it instead of failing on save
+      if (!config.org_country && !config.certs_locked) {
+        this.isAdvancedOpen = true;
+      }
       this.agentsDomain = config.agents_domain;
       this.agentsDomainDefault = config.agents_domain_default;
       this.agentsCount = config.agents_count;
