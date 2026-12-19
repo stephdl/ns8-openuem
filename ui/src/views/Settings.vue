@@ -609,11 +609,11 @@ export default {
       this.isLetsEncryptEnabled = config.lets_encrypt;
       this.natsPort = config.nats_port;
       this.orgName = config.org_name;
-      this.orgCountry = config.org_country || browserCountry();
-      // First configure: the country is required, show it instead of failing on save
-      if (!config.org_country && !config.certs_locked) {
-        this.isAdvancedOpen = true;
-      }
+      // First configure: the country is required, propose one and show it instead of failing on save.
+      // Locked values are never guessed: a change there refuses the whole save
+      const firstConfigure = !config.org_country && !config.certs_locked;
+      this.orgCountry = firstConfigure ? browserCountry() : config.org_country;
+      this.isAdvancedOpen = firstConfigure;
       this.agentsDomain = config.agents_domain;
       this.agentsDomainDefault = config.agents_domain_default;
       this.agentsCount = config.agents_count;
