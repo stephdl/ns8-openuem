@@ -31,6 +31,7 @@ rustdesk_port = env.get("RUSTDESK_PORT", "")
 # Before the first activation the form proposes the first free block
 rustdesk_port = int(rustdesk_port) if rustdesk_port.isdigit() else \
     (om.free_rustdesk_port(rdb, nats_port) or om.DEFAULT_RUSTDESK_PORT)
+smarthost = agent.get_smarthost_settings(rdb)
 json.dump({
     "host": host,
     "lets_encrypt": env.get("TRAEFIK_LETS_ENCRYPT") == "True",
@@ -43,7 +44,9 @@ json.dump({
     "agents_domain": env.get("AGENTS_DOMAIN", ""),
     "agents_domain_default": om.agents_domain("", host) if host else "",
     "user_domains": sorted(Ldapproxy().get_domains_list()),
-    "smarthost_enabled": agent.get_smarthost_settings(rdb)["enabled"],
+    "smarthost_enabled": smarthost["enabled"],
+    "smarthost_host": smarthost["host"],
+    "smarthost_port": smarthost["port"],
     "agents_count": count,
     "running": running,
     "certs_locked": count > 0 and not unrouted_clone,

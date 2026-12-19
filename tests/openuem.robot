@@ -1,5 +1,6 @@
 *** Settings ***
 Library    SSHLibrary
+Library    Collections
 
 *** Variables ***
 ${module_id}    ${EMPTY}
@@ -76,6 +77,10 @@ Check if the default configuration is empty
     Should Be Equal    ${config.host}    ${EMPTY}
     Should Not Be True    ${config.admin_password_set}
     Should Not Be True    ${config.certs_locked}
+    Dictionary Should Contain Key    ${config}    smarthost_host
+    Dictionary Should Contain Key    ${config}    smarthost_port
+    ${port_is_int} =    Evaluate    isinstance($config['smarthost_port'], int)
+    Should Be True    ${port_is_int}
 
 Check if a configuration without host is refused
     ${rc} =    Execute Command
