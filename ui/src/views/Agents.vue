@@ -43,15 +43,6 @@
                   >
                     {{ $t("agents.open_console") }}
                   </NsButton>
-                  <NsButton
-                    v-else
-                    kind="ghost"
-                    :icon="ArrowRight20"
-                    :disabled="loading.getConfiguration"
-                    @click="goToAppPage(instanceName, 'settings')"
-                  >
-                    {{ $t("agents.configure") }}
-                  </NsButton>
                 </div>
               </div>
             </template>
@@ -81,6 +72,8 @@
             v-if="!isConfigured && !loading.getConfiguration"
             kind="info"
             :description="$t('agents.not_configured')"
+            :actionLabel="$t('agents.configure')"
+            @action="goToAppPage(instanceName, 'settings')"
             :showCloseButton="false"
             class="wide"
           />
@@ -244,6 +237,65 @@
     </cv-row>
     <cv-row>
       <cv-column class="page-subtitle">
+        <h4>{{ $t("agents.rustdesk_title") }}</h4>
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <cv-tile light>
+          <cv-skeleton-text
+            v-if="loading.getConfiguration"
+            :paragraph="true"
+            :line-count="3"
+          />
+          <template v-else>
+            <p class="intro">{{ $t("agents.rustdesk_description") }}</p>
+            <template v-if="!error.getConfiguration">
+              <div v-if="rustdeskEnabled && rustdeskKey" class="locked-values">
+                <div class="locked-value">
+                  <span class="locked-label">{{
+                    $t("agents.rustdesk_id_server")
+                  }}</span>
+                  <span>{{ host }}:{{ rustdeskPort }}</span>
+                </div>
+                <div class="locked-value">
+                  <span class="locked-label">{{
+                    $t("agents.rustdesk_relay_server")
+                  }}</span>
+                  <span>{{ host }}:{{ rustdeskPort + 1 }}</span>
+                </div>
+                <div class="locked-value">
+                  <span class="locked-label">{{
+                    $t("agents.rustdesk_key")
+                  }}</span>
+                  <span class="rustdesk-key">{{ rustdeskKey }}</span>
+                </div>
+              </div>
+              <NsInlineNotification
+                v-else-if="rustdeskEnabled"
+                kind="info"
+                :title="$t('agents.rustdesk_no_key_title')"
+                :description="$t('agents.rustdesk_no_key_description')"
+                :showCloseButton="false"
+                class="wide"
+              />
+              <NsInlineNotification
+                v-else
+                kind="info"
+                :title="$t('agents.rustdesk_off_title')"
+                :description="$t('agents.rustdesk_off_description')"
+                :actionLabel="$t('agents.go_to_settings')"
+                @action="goToAppPage(instanceName, 'settings')"
+                :showCloseButton="false"
+                class="wide"
+              />
+            </template>
+          </template>
+        </cv-tile>
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column class="page-subtitle">
         <h4>{{ $t("agents.remote_title") }}</h4>
       </cv-column>
     </cv-row>
@@ -352,6 +404,9 @@ export default {
       host: "",
       natsPort: 0,
       agentsCount: 0,
+      rustdeskEnabled: false,
+      rustdeskPort: 0,
+      rustdeskKey: "",
       computers: [],
       agentsAvailable: true,
       unknownAgents: [],
@@ -452,6 +507,9 @@ export default {
           this.host = config.host;
           this.natsPort = config.nats_port;
           this.agentsCount = config.agents_count;
+          this.rustdeskEnabled = config.rustdesk_enabled;
+          this.rustdeskPort = config.rustdesk_port;
+          this.rustdeskKey = config.rustdesk_key;
           this.loading.getConfiguration = false;
           if (this.isConfigured) {
             this.listComputers();
@@ -584,6 +642,21 @@ export default {
   height: auto;
   padding-top: $spacing-03;
   padding-bottom: $spacing-03;
+}
+
+.locked-value {
+  margin-bottom: $spacing-03;
+}
+
+.locked-label {
+  display: inline-block;
+  min-width: 14rem;
+  font-weight: 600;
+}
+
+.rustdesk-key {
+  font-family: monospace;
+  word-break: break-all;
 }
 
 .secondary-text {

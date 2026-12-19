@@ -19,194 +19,511 @@
         />
       </cv-column>
     </cv-row>
-    <cv-row>
+    <cv-row v-if="!isLoaded && loading.getConfiguration">
       <cv-column>
         <cv-tile light>
-          <cv-form @submit.prevent="configureModule">
-            <!-- console -->
-            <h4 class="section-title">{{ $t("settings.console_title") }}</h4>
-            <p class="section-description maxwidth">
-              {{
-                isConfigured
-                  ? $t("settings.console_description")
-                  : $t("settings.console_description_first")
-              }}
-            </p>
-            <NsInlineNotification
-              v-if="routeMissing && isConfigured && !loading.getConfiguration"
-              kind="warning"
-              :title="$t('settings.route_missing_title')"
-              :description="$t('settings.route_missing_description')"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-            <NsInlineNotification
-              v-if="certsLocked"
-              kind="warning"
-              :title="$t('settings.certs_locked_title')"
-              :description="
-                $tc('settings.certs_locked_description', agentsCount, {
-                  count: agentsCount,
-                })
-              "
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-            <NsTextInput
-              :label="$t('settings.host')"
-              placeholder="openuem.example.org"
-              v-model.trim="host"
-              :helper-text="$t('settings.host_helper')"
-              :invalid-message="$t(error.host)"
-              :disabled="stillLoading || certsLocked"
-              class="mg-bottom maxwidth"
-              ref="host"
-            />
-            <NsToggle
-              value="letsEncrypt"
-              :label="core.$t('apps_lets_encrypt.request_https_certificate')"
-              v-model="isLetsEncryptEnabled"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template #tooltip>
-                <div class="mg-bottom-sm">
-                  {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
-                </div>
-                <div class="mg-bottom-sm">
-                  <cv-link @click="goToCertificates">
-                    {{ core.$t("apps_lets_encrypt.go_to_tls_certificates") }}
-                  </cv-link>
-                </div>
-              </template>
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-
-            <!-- administrator -->
-            <h4 class="section-title">{{ $t("settings.admin_title") }}</h4>
-            <i18n
-              path="settings.admin_description"
-              tag="p"
-              class="section-description maxwidth"
-            >
-              <template #account><strong>openuem</strong></template>
-            </i18n>
-            <NsToggle
-              v-if="adminPasswordSet"
-              key="changeAdminPassword"
-              value="changeAdminPassword"
-              :label="$t('settings.change_admin_password')"
-              v-model="isChangeAdminPassword"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-            <NsPasswordInput
-              v-if="isAdminPasswordActive"
-              key="adminPassword"
-              :newPasswordLabel="$t('settings.admin_password')"
-              :confirmPasswordLabel="$t('settings.admin_password_confirm')"
-              v-model="adminPassword"
-              @passwordValidation="onAdminPasswordValidation"
-              :newPasswordInvalidMessage="$t(error.admin_password)"
-              :confirmPasswordInvalidMessage="$t(error.admin_password_confirm)"
-              :passwordHideLabel="core.$t('password.hide_password')"
-              :passwordShowLabel="core.$t('password.show_password')"
-              :lengthLabel="core.$t('password.long_enough')"
-              :lowercaseLabel="core.$t('password.lowercase_letter')"
-              :uppercaseLabel="core.$t('password.uppercase_letter')"
-              :numberLabel="core.$t('password.number')"
-              :symbolLabel="core.$t('password.symbol')"
-              :equalLabel="core.$t('password.equal')"
-              :focus="focusAdminPassword"
-              :minLength="12"
-              :disabled="stillLoading"
-              class="mg-bottom maxwidth"
-            />
-
-            <!-- single sign-on -->
-            <h4 class="section-title">{{ $t("settings.sso_title") }}</h4>
-            <p class="section-description maxwidth">
-              {{ $t("settings.sso_description") }}
-            </p>
-            <NsInlineNotification
-              v-if="!userDomains.length && !loading.getConfiguration"
-              kind="info"
-              :title="$t('settings.no_user_domain_title')"
-              :description="$t('settings.no_user_domain_description')"
-              :actionLabel="$t('settings.go_to_domains')"
-              @action="goToDomains"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-            <NsComboBox
-              v-model="userDomain"
-              :key="'domain' + comboKey"
-              :options="userDomainOptions"
-              auto-highlight
-              :title="$t('settings.user_domain')"
-              :label="$t('settings.choose_user_domain')"
-              :invalid-message="$t(error.user_domain)"
-              :disabled="stillLoading"
-              class="mg-bottom maxwidth"
-              ref="user_domain"
-            />
-            <NsComboBox
-              v-if="isSsoOn"
-              v-model="accessGroup"
-              :key="'group' + groupsKey"
-              :options="groupOptions"
-              auto-highlight
-              :title="$t('settings.access_group')"
-              :label="$t('settings.choose_access_group')"
-              :helper-text="$t('settings.access_group_helper')"
-              :invalid-message="$t(error.access_group)"
-              :disabled="stillLoading || loading.listDomainGroups"
-              class="mg-bottom maxwidth"
-              ref="access_group"
-            />
-            <NsInlineNotification
-              v-if="error.listDomainGroups"
-              kind="error"
-              :title="$t('action.list-domain-groups')"
-              :description="error.listDomainGroups"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-
-            <!-- remote assistance with RustDesk -->
-            <h4 class="section-title">{{ $t("settings.rustdesk_title") }}</h4>
-            <p class="section-description maxwidth">
-              {{ $t("settings.rustdesk_description") }}
-            </p>
-            <NsToggle
-              key="rustdeskEnabled"
-              value="rustdeskEnabled"
-              :label="$t('settings.rustdesk_enabled')"
-              v-model="isRustdeskEnabled"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-            <template v-if="isRustdeskEnabled">
+          <cv-skeleton-text :paragraph="true" :line-count="8" />
+        </cv-tile>
+      </cv-column>
+    </cv-row>
+    <template v-if="isLoaded && !isConfigured">
+      <cv-row>
+        <cv-column>
+          <NsInlineNotification
+            kind="info"
+            :title="$t('settings.first_setup_title')"
+            :description="$t('settings.first_setup_description')"
+            :showCloseButton="false"
+          />
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.console_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('first')">
+              <p class="section-description maxwidth">
+                {{
+                  isConfigured
+                    ? $t("settings.console_description")
+                    : $t("settings.console_description_first")
+                }}
+              </p>
+              <NsInlineNotification
+                v-if="routeMissing && isConfigured"
+                kind="warning"
+                :title="$t('settings.route_missing_title')"
+                :description="$t('settings.route_missing_description')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
               <NsTextInput
+                :label="$t('settings.host')"
+                placeholder="openuem.example.org"
+                v-model.trim="host"
+                :helper-text="
+                  certsLocked
+                    ? $t('settings.host_locked_helper')
+                    : $t('settings.host_helper')
+                "
+                :invalid-message="$t(error.host)"
+                :disabled="isBusy('console') || certsLocked"
+                class="mg-bottom maxwidth"
+                ref="host"
+              />
+              <NsToggle
+                value="letsEncrypt"
+                :label="core.$t('apps_lets_encrypt.request_https_certificate')"
+                v-model="isLetsEncryptEnabled"
+                :disabled="isBusy('console')"
+                class="mg-bottom"
+              >
+                <template #tooltip>
+                  <div class="mg-bottom-sm">
+                    {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
+                  </div>
+                  <div class="mg-bottom-sm">
+                    <cv-link @click="goToCertificates">
+                      {{ core.$t("apps_lets_encrypt.go_to_tls_certificates") }}
+                    </cv-link>
+                  </div>
+                </template>
+                <template slot="text-left">{{
+                  $t("settings.disabled")
+                }}</template>
+                <template slot="text-right">{{
+                  $t("settings.enabled")
+                }}</template>
+              </NsToggle>
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.certs_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('certs')">
+              <p class="section-description maxwidth">
+                {{ $t("settings.certs_description") }}
+              </p>
+              <NsInlineNotification
+                kind="warning"
+                :title="$t('settings.certs_final_title')"
+                :description="$t('settings.certs_final_description')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <NsTextInput
+                type="number"
+                min="1024"
+                max="65535"
+                v-model.number="natsPort"
+                :label="$t('settings.nats_port')"
+                :helper-text="$t('settings.nats_port_helper')"
+                :invalid-message="$t(error.nats_port)"
+                :disabled="isBusy('certs')"
+                class="mg-bottom maxwidth"
+                ref="nats_port"
+              />
+              <NsTextInput
+                :label="$t('settings.org_name')"
+                v-model.trim="orgName"
+                :invalid-message="$t(error.org_name)"
+                :disabled="isBusy('certs')"
+                class="mg-bottom maxwidth"
+                ref="org_name"
+              />
+              <NsTextInput
+                :label="$t('settings.org_country')"
+                :helper-text="$t('settings.org_country_helper')"
+                placeholder="FR"
+                maxlength="2"
+                v-model.trim="orgCountry"
+                :invalid-message="$t(error.org_country)"
+                :disabled="isBusy('certs')"
+                class="mg-bottom maxwidth"
+                ref="org_country"
+              />
+              <NsTextInput
+                :label="$t('settings.agents_domain')"
+                v-model.trim="agentsDomain"
+                :placeholder="agentsDomainDefault"
+                :helper-text="
+                  $t('settings.agents_domain_helper', {
+                    domain:
+                      agentsDomain || agentsDomainDefault || 'example.org',
+                  })
+                "
+                :invalid-message="$t(error.agents_domain)"
+                :disabled="isBusy('certs')"
+                class="mg-bottom maxwidth"
+                ref="agents_domain"
+              />
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.admin_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('first')">
+              <i18n
+                path="settings.admin_description"
+                tag="p"
+                class="section-description maxwidth"
+              >
+                <template #account><strong>openuem</strong></template>
+              </i18n>
+              <NsToggle
+                v-if="adminPasswordSet"
+                key="changeAdminPassword"
+                value="changeAdminPassword"
+                :label="$t('settings.change_admin_password')"
+                v-model="isChangeAdminPassword"
+                :disabled="isBusy('admin')"
+                class="mg-bottom"
+              >
+                <template slot="text-left">{{
+                  $t("settings.disabled")
+                }}</template>
+                <template slot="text-right">{{
+                  $t("settings.enabled")
+                }}</template>
+              </NsToggle>
+              <NsPasswordInput
+                v-if="isAdminPasswordActive"
+                key="adminPassword"
+                :newPasswordLabel="$t('settings.admin_password')"
+                :confirmPasswordLabel="$t('settings.admin_password_confirm')"
+                v-model="adminPassword"
+                @passwordValidation="onAdminPasswordValidation"
+                :newPasswordInvalidMessage="$t(error.admin_password)"
+                :confirmPasswordInvalidMessage="
+                  $t(error.admin_password_confirm)
+                "
+                :passwordHideLabel="core.$t('password.hide_password')"
+                :passwordShowLabel="core.$t('password.show_password')"
+                :lengthLabel="core.$t('password.long_enough')"
+                :lowercaseLabel="core.$t('password.lowercase_letter')"
+                :uppercaseLabel="core.$t('password.uppercase_letter')"
+                :numberLabel="core.$t('password.number')"
+                :symbolLabel="core.$t('password.symbol')"
+                :equalLabel="core.$t('password.equal')"
+                :focus="focusAdminPassword"
+                :minLength="12"
+                :disabled="isBusy('admin')"
+                class="mg-bottom maxwidth"
+              />
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+      <cv-row v-if="errorSection === 'first' && error.configureModule">
+        <cv-column>
+          <NsInlineNotification
+            kind="error"
+            :title="$t('action.configure-module')"
+            :description="error.configureModule"
+            :showCloseButton="false"
+          />
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <NsButton
+            kind="primary"
+            :icon="Save20"
+            :loading="isSaving('first')"
+            :disabled="stillLoading"
+            @click="saveSection('first')"
+            >{{ $t("settings.save") }}</NsButton
+          >
+        </cv-column>
+      </cv-row>
+    </template>
+    <template v-if="isLoaded && isConfigured">
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.console_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('console')">
+              <p class="section-description maxwidth">
+                {{
+                  isConfigured
+                    ? $t("settings.console_description")
+                    : $t("settings.console_description_first")
+                }}
+              </p>
+              <NsInlineNotification
+                v-if="routeMissing && isConfigured"
+                kind="warning"
+                :title="$t('settings.route_missing_title')"
+                :description="$t('settings.route_missing_description')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <NsTextInput
+                :label="$t('settings.host')"
+                placeholder="openuem.example.org"
+                v-model.trim="host"
+                :helper-text="
+                  certsLocked
+                    ? $t('settings.host_locked_helper')
+                    : $t('settings.host_helper')
+                "
+                :invalid-message="$t(error.host)"
+                :disabled="isBusy('console') || certsLocked"
+                class="mg-bottom maxwidth"
+                ref="host"
+              />
+              <NsToggle
+                value="letsEncrypt"
+                :label="core.$t('apps_lets_encrypt.request_https_certificate')"
+                v-model="isLetsEncryptEnabled"
+                :disabled="isBusy('console')"
+                class="mg-bottom"
+              >
+                <template #tooltip>
+                  <div class="mg-bottom-sm">
+                    {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
+                  </div>
+                  <div class="mg-bottom-sm">
+                    <cv-link @click="goToCertificates">
+                      {{ core.$t("apps_lets_encrypt.go_to_tls_certificates") }}
+                    </cv-link>
+                  </div>
+                </template>
+                <template slot="text-left">{{
+                  $t("settings.disabled")
+                }}</template>
+                <template slot="text-right">{{
+                  $t("settings.enabled")
+                }}</template>
+              </NsToggle>
+              <cv-row
+                v-if="errorSection === 'console' && error.configureModule"
+              >
+                <cv-column>
+                  <NsInlineNotification
+                    kind="error"
+                    :title="$t('action.configure-module')"
+                    :description="error.configureModule"
+                    :showCloseButton="false"
+                  />
+                </cv-column>
+              </cv-row>
+              <NsButton
+                kind="primary"
+                :icon="Save20"
+                :loading="isSaving('console')"
+                :disabled="stillLoading"
+                >{{ $t("settings.save") }}</NsButton
+              >
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.admin_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('admin')">
+              <i18n
+                path="settings.admin_description"
+                tag="p"
+                class="section-description maxwidth"
+              >
+                <template #account><strong>openuem</strong></template>
+              </i18n>
+              <NsToggle
+                v-if="adminPasswordSet"
+                key="changeAdminPassword"
+                value="changeAdminPassword"
+                :label="$t('settings.change_admin_password')"
+                v-model="isChangeAdminPassword"
+                :disabled="isBusy('admin')"
+                class="mg-bottom"
+              >
+                <template slot="text-left">{{
+                  $t("settings.disabled")
+                }}</template>
+                <template slot="text-right">{{
+                  $t("settings.enabled")
+                }}</template>
+              </NsToggle>
+              <NsPasswordInput
+                v-if="isAdminPasswordActive"
+                key="adminPassword"
+                :newPasswordLabel="$t('settings.admin_password')"
+                :confirmPasswordLabel="$t('settings.admin_password_confirm')"
+                v-model="adminPassword"
+                @passwordValidation="onAdminPasswordValidation"
+                :newPasswordInvalidMessage="$t(error.admin_password)"
+                :confirmPasswordInvalidMessage="
+                  $t(error.admin_password_confirm)
+                "
+                :passwordHideLabel="core.$t('password.hide_password')"
+                :passwordShowLabel="core.$t('password.show_password')"
+                :lengthLabel="core.$t('password.long_enough')"
+                :lowercaseLabel="core.$t('password.lowercase_letter')"
+                :uppercaseLabel="core.$t('password.uppercase_letter')"
+                :numberLabel="core.$t('password.number')"
+                :symbolLabel="core.$t('password.symbol')"
+                :equalLabel="core.$t('password.equal')"
+                :focus="focusAdminPassword"
+                :minLength="12"
+                :disabled="isBusy('admin')"
+                class="mg-bottom maxwidth"
+              />
+              <cv-row v-if="errorSection === 'admin' && error.configureModule">
+                <cv-column>
+                  <NsInlineNotification
+                    kind="error"
+                    :title="$t('action.configure-module')"
+                    :description="error.configureModule"
+                    :showCloseButton="false"
+                  />
+                </cv-column>
+              </cv-row>
+              <NsButton
+                kind="primary"
+                :icon="Save20"
+                :loading="isSaving('admin')"
+                :disabled="stillLoading || !isAdminPasswordActive"
+                >{{ $t("settings.save") }}</NsButton
+              >
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.sso_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('sso')">
+              <p class="section-description maxwidth">
+                {{ $t("settings.sso_description") }}
+              </p>
+              <NsInlineNotification
+                v-if="!userDomains.length"
+                kind="info"
+                :title="$t('settings.no_user_domain_title')"
+                :description="$t('settings.no_user_domain_description')"
+                :actionLabel="$t('settings.go_to_domains')"
+                @action="goToDomains"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <NsComboBox
+                v-model="userDomain"
+                :key="'domain' + comboKey"
+                :options="userDomainOptions"
+                auto-highlight
+                :title="$t('settings.user_domain')"
+                :label="$t('settings.choose_user_domain')"
+                :invalid-message="$t(error.user_domain)"
+                :disabled="isBusy('sso')"
+                class="mg-bottom maxwidth"
+                ref="user_domain"
+              />
+              <NsComboBox
+                v-if="isSsoOn"
+                v-model="accessGroup"
+                :key="'group' + groupsKey"
+                :options="groupOptions"
+                auto-highlight
+                :title="$t('settings.access_group')"
+                :label="$t('settings.choose_access_group')"
+                :helper-text="$t('settings.access_group_helper')"
+                :invalid-message="$t(error.access_group)"
+                :disabled="isBusy('sso') || loading.listDomainGroups"
+                class="mg-bottom maxwidth"
+                ref="access_group"
+              />
+              <NsInlineNotification
+                v-if="error.listDomainGroups"
+                kind="error"
+                :title="$t('action.list-domain-groups')"
+                :description="error.listDomainGroups"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <cv-row v-if="errorSection === 'sso' && error.configureModule">
+                <cv-column>
+                  <NsInlineNotification
+                    kind="error"
+                    :title="$t('action.configure-module')"
+                    :description="error.configureModule"
+                    :showCloseButton="false"
+                  />
+                </cv-column>
+              </cv-row>
+              <NsButton
+                kind="primary"
+                :icon="Save20"
+                :loading="isSaving('sso')"
+                :disabled="stillLoading"
+                >{{ $t("settings.save") }}</NsButton
+              >
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.rustdesk_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('rustdesk')">
+              <p class="section-description maxwidth">
+                {{ $t("settings.rustdesk_description") }}
+              </p>
+              <NsToggle
+                key="rustdeskEnabled"
+                value="rustdeskEnabled"
+                :label="$t('settings.rustdesk_enabled')"
+                v-model="isRustdeskEnabled"
+                :disabled="isBusy('rustdesk')"
+                class="mg-bottom"
+              >
+                <template slot="text-left">{{
+                  $t("settings.disabled")
+                }}</template>
+                <template slot="text-right">{{
+                  $t("settings.enabled")
+                }}</template>
+              </NsToggle>
+              <NsTextInput
+                v-if="isRustdeskEnabled"
                 type="number"
                 :min="rustdeskPortMin"
                 :max="rustdeskPortMax"
@@ -218,161 +535,212 @@
                 :invalid-message="
                   $t(error.rustdesk_port, { port: rustdeskSuggestedPort })
                 "
-                :disabled="stillLoading"
+                :disabled="isBusy('rustdesk')"
                 class="mg-bottom maxwidth"
                 ref="rustdesk_port"
               />
-              <div
-                v-if="rustdeskKey && rustdeskSaved"
-                class="locked-values mg-bottom maxwidth"
+              <NsInlineNotification
+                v-if="rustdeskSaved"
+                kind="info"
+                :title="$t('settings.rustdesk_values_title')"
+                :description="$t('settings.rustdesk_values_description')"
+                :actionLabel="$t('settings.go_to_agents')"
+                @action="goToAppPage(instanceName, 'agents')"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <cv-row
+                v-if="errorSection === 'rustdesk' && error.configureModule"
               >
-                <div class="locked-value">
-                  <span class="locked-label">{{
-                    $t("settings.rustdesk_id_server")
-                  }}</span>
-                  <span>{{ configuredHost }}:{{ rustdeskSavedPort }}</span>
-                </div>
-                <div class="locked-value">
-                  <span class="locked-label">{{
-                    $t("settings.rustdesk_relay_server")
-                  }}</span>
-                  <span>{{ configuredHost }}:{{ rustdeskSavedPort + 1 }}</span>
-                </div>
-                <div class="locked-value">
-                  <span class="locked-label">{{
-                    $t("settings.rustdesk_key")
-                  }}</span>
-                  <span class="rustdesk-key">{{ rustdeskKey }}</span>
-                </div>
-              </div>
-            </template>
-
-            <!-- notifications -->
-            <h4 class="section-title">
-              {{ $t("settings.notifications_title") }}
-            </h4>
-            <p class="section-description maxwidth">
-              {{ $t("settings.notifications_description") }}
-            </p>
-            <NsInlineNotification
-              v-if="!smarthostEnabled && !loading.getConfiguration"
-              kind="warning"
-              :title="$t('settings.smarthost_missing_title')"
-              :description="$t('settings.smarthost_missing_description')"
-              :actionLabel="$t('settings.go_to_smarthost')"
-              @action="goToSmarthost"
-              :showCloseButton="false"
-              class="maxwidth"
-            />
-            <NsTextInput
-              :label="$t('settings.mail_from')"
-              :placeholder="'noreply@' + (host || 'example.org')"
-              :helper-text="$t('settings.mail_from_helper')"
-              v-model.trim="mailFrom"
-              :invalid-message="$t(error.mail_from)"
-              :disabled="stillLoading"
-              class="mg-bottom maxwidth"
-              ref="mail_from"
-            />
-
-            <!-- advanced: values written in the agent certificates -->
-            <cv-accordion
-              class="mg-bottom maxwidth"
-              @change="isAdvancedOpen = $event.state[0]"
-            >
-              <cv-accordion-item :open="isAdvancedOpen">
-                <template slot="title">{{
-                  $t("settings.advanced_title")
-                }}</template>
-                <template slot="content">
-                  <p class="section-description">
-                    {{ $t("settings.advanced_description") }}
-                  </p>
-                  <div v-if="certsLocked" class="locked-values">
-                    <div
-                      v-for="item in lockedValues"
-                      :key="item.label"
-                      class="locked-value"
-                    >
-                      <span class="locked-label">{{ item.label }}</span>
-                      <span>{{ item.value || "-" }}</span>
-                    </div>
-                  </div>
-                  <template v-else>
-                    <NsTextInput
-                      type="number"
-                      min="1024"
-                      max="65535"
-                      v-model.number="natsPort"
-                      :label="$t('settings.nats_port')"
-                      :helper-text="$t('settings.nats_port_helper')"
-                      :invalid-message="$t(error.nats_port)"
-                      :disabled="stillLoading"
-                      class="mg-bottom"
-                      ref="nats_port"
-                    />
-                    <NsTextInput
-                      :label="$t('settings.org_name')"
-                      v-model.trim="orgName"
-                      :invalid-message="$t(error.org_name)"
-                      :disabled="stillLoading"
-                      class="mg-bottom"
-                      ref="org_name"
-                    />
-                    <NsTextInput
-                      :label="$t('settings.org_country')"
-                      :helper-text="$t('settings.org_country_helper')"
-                      placeholder="FR"
-                      maxlength="2"
-                      v-model.trim="orgCountry"
-                      :invalid-message="$t(error.org_country)"
-                      :disabled="stillLoading"
-                      class="mg-bottom"
-                      ref="org_country"
-                    />
-                    <NsTextInput
-                      :label="$t('settings.agents_domain')"
-                      v-model.trim="agentsDomain"
-                      :placeholder="agentsDomainDefault"
-                      :helper-text="
-                        $t('settings.agents_domain_helper', {
-                          domain:
-                            agentsDomain ||
-                            agentsDomainDefault ||
-                            'example.org',
-                        })
-                      "
-                      :invalid-message="$t(error.agents_domain)"
-                      :disabled="stillLoading"
-                      class="mg-bottom"
-                      ref="agents_domain"
-                    />
-                  </template>
-                </template>
-              </cv-accordion-item>
-            </cv-accordion>
-
-            <cv-row v-if="error.configureModule">
-              <cv-column>
+                <cv-column>
+                  <NsInlineNotification
+                    kind="error"
+                    :title="$t('action.configure-module')"
+                    :description="error.configureModule"
+                    :showCloseButton="false"
+                  />
+                </cv-column>
+              </cv-row>
+              <NsButton
+                kind="primary"
+                :icon="Save20"
+                :loading="isSaving('rustdesk')"
+                :disabled="stillLoading"
+                >{{ $t("settings.save") }}</NsButton
+              >
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.notifications_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('notifications')">
+              <p class="section-description maxwidth">
+                {{ $t("settings.notifications_description") }}
+              </p>
+              <NsInlineNotification
+                v-if="!smarthostEnabled"
+                kind="warning"
+                :title="$t('settings.smarthost_missing_title')"
+                :description="$t('settings.smarthost_missing_description')"
+                :actionLabel="$t('settings.go_to_smarthost')"
+                @action="goToSmarthost"
+                :showCloseButton="false"
+                class="maxwidth"
+              />
+              <NsTextInput
+                :label="$t('settings.mail_from')"
+                :placeholder="'noreply@' + (host || 'example.org')"
+                :helper-text="$t('settings.mail_from_helper')"
+                v-model.trim="mailFrom"
+                :invalid-message="$t(error.mail_from)"
+                :disabled="isBusy('notifications')"
+                class="mg-bottom maxwidth"
+                ref="mail_from"
+              />
+              <cv-row
+                v-if="errorSection === 'notifications' && error.configureModule"
+              >
+                <cv-column>
+                  <NsInlineNotification
+                    kind="error"
+                    :title="$t('action.configure-module')"
+                    :description="error.configureModule"
+                    :showCloseButton="false"
+                  />
+                </cv-column>
+              </cv-row>
+              <NsButton
+                kind="primary"
+                :icon="Save20"
+                :loading="isSaving('notifications')"
+                :disabled="stillLoading"
+                >{{ $t("settings.save") }}</NsButton
+              >
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("settings.certs_title") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-form @submit.prevent="saveSection('certs')">
+              <p class="section-description maxwidth">
+                {{ $t("settings.certs_description") }}
+              </p>
+              <template v-if="certsLocked">
                 <NsInlineNotification
-                  kind="error"
-                  :title="$t('action.configure-module')"
-                  :description="error.configureModule"
+                  kind="warning"
+                  :title="$t('settings.certs_locked_title')"
+                  :description="
+                    $tc('settings.certs_locked_description', agentsCount, {
+                      count: agentsCount,
+                    })
+                  "
                   :showCloseButton="false"
+                  class="maxwidth"
                 />
-              </cv-column>
-            </cv-row>
-            <NsButton
-              kind="primary"
-              :icon="Save20"
-              :loading="loading.configureModule"
-              :disabled="stillLoading"
-              >{{ $t("settings.save") }}</NsButton
-            >
-          </cv-form>
-        </cv-tile>
-      </cv-column>
-    </cv-row>
+                <div class="locked-values">
+                  <div
+                    v-for="item in lockedValues"
+                    :key="item.label"
+                    class="locked-value"
+                  >
+                    <span class="locked-label">{{ item.label }}</span>
+                    <span>{{ item.value || "-" }}</span>
+                  </div>
+                </div>
+              </template>
+              <template v-else>
+                <NsInlineNotification
+                  kind="warning"
+                  :title="$t('settings.certs_final_title')"
+                  :description="$t('settings.certs_final_description')"
+                  :showCloseButton="false"
+                  class="maxwidth"
+                />
+                <NsTextInput
+                  type="number"
+                  min="1024"
+                  max="65535"
+                  v-model.number="natsPort"
+                  :label="$t('settings.nats_port')"
+                  :helper-text="$t('settings.nats_port_helper')"
+                  :invalid-message="$t(error.nats_port)"
+                  :disabled="isBusy('certs')"
+                  class="mg-bottom maxwidth"
+                  ref="nats_port"
+                />
+                <NsTextInput
+                  :label="$t('settings.org_name')"
+                  v-model.trim="orgName"
+                  :invalid-message="$t(error.org_name)"
+                  :disabled="isBusy('certs')"
+                  class="mg-bottom maxwidth"
+                  ref="org_name"
+                />
+                <NsTextInput
+                  :label="$t('settings.org_country')"
+                  :helper-text="$t('settings.org_country_helper')"
+                  placeholder="FR"
+                  maxlength="2"
+                  v-model.trim="orgCountry"
+                  :invalid-message="$t(error.org_country)"
+                  :disabled="isBusy('certs')"
+                  class="mg-bottom maxwidth"
+                  ref="org_country"
+                />
+                <NsTextInput
+                  :label="$t('settings.agents_domain')"
+                  v-model.trim="agentsDomain"
+                  :placeholder="agentsDomainDefault"
+                  :helper-text="
+                    $t('settings.agents_domain_helper', {
+                      domain:
+                        agentsDomain || agentsDomainDefault || 'example.org',
+                    })
+                  "
+                  :invalid-message="$t(error.agents_domain)"
+                  :disabled="isBusy('certs')"
+                  class="mg-bottom maxwidth"
+                  ref="agents_domain"
+                />
+                <cv-row
+                  v-if="errorSection === 'certs' && error.configureModule"
+                >
+                  <cv-column>
+                    <NsInlineNotification
+                      kind="error"
+                      :title="$t('action.configure-module')"
+                      :description="error.configureModule"
+                      :showCloseButton="false"
+                    />
+                  </cv-column>
+                </cv-row>
+                <NsButton
+                  kind="primary"
+                  :icon="Save20"
+                  :loading="isSaving('certs')"
+                  :disabled="stillLoading"
+                  >{{ $t("settings.save") }}</NsButton
+                >
+              </template>
+            </cv-form>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+    </template>
   </cv-grid>
 </template>
 
@@ -406,14 +774,6 @@ function browserCountry() {
   }
 }
 
-// Fields inside the advanced section: it must open before one of them gets the focus
-const ADVANCED_FIELDS = [
-  "nats_port",
-  "org_name",
-  "org_country",
-  "agents_domain",
-];
-
 export default {
   name: "Settings",
   mixins: [
@@ -442,7 +802,9 @@ export default {
       agentsDomain: "",
       agentsDomainDefault: "",
       orgCountry: "",
-      isAdvancedOpen: false,
+      isLoaded: false,
+      errorSection: "",
+      savingSection: "",
       agentsCount: 0,
       certsLocked: false,
       routeMissing: false,
@@ -465,8 +827,6 @@ export default {
       isRustdeskEnabled: false,
       rustdeskPort: 0,
       rustdeskSaved: false,
-      rustdeskSavedPort: 0,
-      rustdeskKey: "",
       rustdeskSuggestedPort: "",
       rustdeskPortMin: RUSTDESK_PORT_MIN,
       rustdeskPortMax: RUSTDESK_PORT_MAX,
@@ -525,6 +885,12 @@ export default {
     stillLoading() {
       return this.loading.getConfiguration || this.loading.configureModule;
     },
+    // The first setup saves three sections at once
+    sectionsOf() {
+      return {
+        first: ["console", "certs", "admin"],
+      };
+    },
     isConfigured() {
       return this.configuredHost !== "";
     },
@@ -543,6 +909,7 @@ export default {
     },
     lockedValues() {
       return [
+        { label: this.$t("settings.host"), value: this.host },
         { label: this.$t("settings.nats_port"), value: this.natsPort },
         { label: this.$t("settings.org_name"), value: this.orgName },
         { label: this.$t("settings.org_country"), value: this.orgCountry },
@@ -553,8 +920,9 @@ export default {
       ];
     },
     isAdminPasswordActive() {
-      // Before the configuration loads, every module looks unconfigured
-      if (this.loading.getConfiguration) {
+      // Before the first load, every module looks unconfigured
+      // A reload after a section save must not unmount a password typed in the admin section
+      if (!this.isLoaded) {
         return false;
       }
       return !this.adminPasswordSet || this.isChangeAdminPassword;
@@ -574,6 +942,17 @@ export default {
     next();
   },
   methods: {
+    isSaving(section) {
+      return this.loading.configureModule && this.savingSection === section;
+    },
+    // Only the section being saved is locked, the others stay editable
+    isBusy(section) {
+      return (
+        this.loading.getConfiguration ||
+        (this.loading.configureModule &&
+          (this.savingSection === section || this.savingSection === "first"))
+      );
+    },
     isPort(value) {
       return Number.isInteger(value) && value >= 1024 && value <= 65535;
     },
@@ -589,7 +968,7 @@ export default {
     goToSmarthost() {
       this.core.$router.push("/settings/smarthost");
     },
-    getConfiguration() {
+    getConfiguration(section = "all") {
       this.loading.getConfiguration = true;
       this.error.getConfiguration = "";
       const fail = (message) => {
@@ -598,58 +977,73 @@ export default {
       };
       this.runModuleTask({
         action: "get-configuration",
-        completed: this.getConfigurationCompleted,
+        completed: (config) => this.getConfigurationCompleted(config, section),
         aborted: fail,
         failed: fail,
       });
     },
-    getConfigurationCompleted(config) {
-      this.host = config.host;
+    // A section save refreshes only its own values: edits in the other sections stay as typed
+    getConfigurationCompleted(config, section) {
+      const all = section === "all";
+      const has = (name) => all || section === name;
       this.configuredHost = config.host;
-      this.isLetsEncryptEnabled = config.lets_encrypt;
-      this.natsPort = config.nats_port;
-      this.orgName = config.org_name;
-      // First configure: the country is required, propose one and show it instead of failing on save.
-      // Locked values are never guessed: a change there refuses the whole save
-      const firstConfigure = !config.org_country && !config.certs_locked;
-      this.orgCountry = firstConfigure ? browserCountry() : config.org_country;
-      this.isAdvancedOpen = firstConfigure;
-      this.agentsDomain = config.agents_domain;
-      this.agentsDomainDefault = config.agents_domain_default;
       this.agentsCount = config.agents_count;
       this.certsLocked = config.certs_locked;
       this.routeMissing = config.route_missing;
       this.adminPasswordSet = config.admin_password_set;
-      this.mailFrom = config.mail_from;
       this.smarthostEnabled = config.smarthost_enabled;
-      this.isRustdeskEnabled = config.rustdesk_enabled;
-      this.rustdeskSaved = config.rustdesk_enabled;
-      this.rustdeskPort = config.rustdesk_port;
-      this.rustdeskSavedPort = config.rustdesk_port;
-      this.rustdeskKey = config.rustdesk_key;
-      this.userDomains = config.user_domains;
-      this.userDomainOptions = [
-        {
-          name: NO_DOMAIN,
-          label: this.$t("settings.sso_disabled"),
-          value: NO_DOMAIN,
-        },
-        ...config.user_domains.map((domain) => ({
-          name: domain,
-          label: domain,
-          value: domain,
-        })),
-      ];
-      this.pendingAccessGroup = config.access_group;
-      this.comboKey++;
+      this.agentsDomainDefault = config.agents_domain_default;
+      if (has("console")) {
+        this.host = config.host;
+        this.isLetsEncryptEnabled = config.lets_encrypt;
+      }
+      if (has("certs")) {
+        this.natsPort = config.nats_port;
+        this.orgName = config.org_name;
+        // First configure: the country is required, propose one and show it instead of failing on save.
+        // Locked values are never guessed: a change there refuses the whole save
+        const firstConfigure = !config.org_country && !config.certs_locked;
+        this.orgCountry = firstConfigure
+          ? browserCountry()
+          : config.org_country;
+        this.agentsDomain = config.agents_domain;
+      }
+      if (has("notifications")) {
+        this.mailFrom = config.mail_from;
+      }
+      if (has("rustdesk")) {
+        this.isRustdeskEnabled = config.rustdesk_enabled;
+        this.rustdeskSaved = config.rustdesk_enabled;
+        this.rustdeskPort = config.rustdesk_port;
+      }
+      this.isLoaded = true;
       this.loading.getConfiguration = false;
-      // Reset first so the domain watcher fires again and reloads the groups
-      this.userDomain = "";
-      // The combo box must exist with its options before it gets a value
-      this.$nextTick(() => {
-        this.userDomain = config.user_domain || NO_DOMAIN;
-        this.focusElement("host");
-      });
+      if (has("sso")) {
+        this.userDomains = config.user_domains;
+        this.userDomainOptions = [
+          {
+            name: NO_DOMAIN,
+            label: this.$t("settings.sso_disabled"),
+            value: NO_DOMAIN,
+          },
+          ...config.user_domains.map((domain) => ({
+            name: domain,
+            label: domain,
+            value: domain,
+          })),
+        ];
+        this.pendingAccessGroup = config.access_group;
+        this.comboKey++;
+        // Reset first so the domain watcher fires again and reloads the groups
+        this.userDomain = "";
+        // The combo box must exist with its options before it gets a value
+        this.$nextTick(() => {
+          this.userDomain = config.user_domain || NO_DOMAIN;
+        });
+      }
+      if (all) {
+        this.$nextTick(() => this.focusElement("host"));
+      }
     },
     async listDomainGroups(domain) {
       this.loading.listDomainGroups = true;
@@ -709,17 +1103,21 @@ export default {
         }
       });
     },
-    validateConfigureModule() {
+    validateSection(section) {
       this.clearErrors(this);
       this.firstError = "";
-      if (!this.host || !this.host.includes(".")) {
-        this.setError("host", "common.required");
+      const parts = this.sectionsOf[section] || [section];
+      if (parts.includes("console") && !this.certsLocked) {
+        if (!this.host) {
+          this.setError("host", "common.required");
+        } else if (!this.host.includes(".")) {
+          this.setError("host", "settings.host_invalid");
+        }
       }
-      // Locked fields have no input: they keep their saved values
-      if (!this.certsLocked) {
-        this.validateAdvanced();
+      if (parts.includes("certs") && !this.certsLocked) {
+        this.validateCerts();
       }
-      if (this.isAdminPasswordActive) {
+      if (parts.includes("admin") && this.isAdminPasswordActive) {
         const v = this.adminPasswordValidation;
         const error = passwordError(this.adminPassword);
         if (error) {
@@ -732,13 +1130,18 @@ export default {
           this.firstError = this.firstError || "admin_password";
         }
       }
-      if (this.isSsoOn && !this.accessGroup) {
+      if (parts.includes("sso") && this.isSsoOn && !this.accessGroup) {
         this.setError("access_group", "settings.access_group_required");
       }
-      if (this.mailFrom && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.mailFrom)) {
+      if (
+        parts.includes("notifications") &&
+        this.mailFrom &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.mailFrom)
+      ) {
         this.setError("mail_from", "settings.mail_from_invalid");
       }
       if (
+        parts.includes("rustdesk") &&
         this.isRustdeskEnabled &&
         !(
           Number.isInteger(this.rustdeskPort) &&
@@ -749,11 +1152,11 @@ export default {
         this.setError("rustdesk_port", "settings.rustdesk_port_range");
       }
       if (this.firstError && !this.firstError.endsWith("password")) {
-        this.focusField(this.firstError);
+        this.focusElement(this.firstError);
       }
       return !this.firstError;
     },
-    validateAdvanced() {
+    validateCerts() {
       if (!this.isPort(this.natsPort)) {
         this.setError("nats_port", "settings.nats_port_range");
       }
@@ -773,14 +1176,6 @@ export default {
         )
       ) {
         this.setError("agents_domain", "settings.agents_domain_invalid");
-      }
-    },
-    focusField(field) {
-      if (ADVANCED_FIELDS.includes(field)) {
-        this.isAdvancedOpen = true;
-        this.$nextTick(() => this.focusElement(field));
-      } else {
-        this.focusElement(field);
       }
     },
     setError(field, key) {
@@ -814,39 +1209,53 @@ export default {
           if (param === "admin_password") {
             this.focusAdminPassword = { element: "newPassword" };
           } else {
-            this.focusField(param);
+            this.focusElement(param);
           }
           focusAlreadySet = true;
         }
       }
+      this.errorSection = this.savingSection;
       this.error.configureModule = hidden.join(". ");
     },
-    configureModule() {
-      if (!this.validateConfigureModule()) {
+    sectionData(section) {
+      const data = {};
+      if (section === "console") {
+        if (!this.certsLocked) {
+          data.host = this.host;
+        }
+        data.lets_encrypt = this.isLetsEncryptEnabled;
+      } else if (section === "admin") {
+        data.admin_password = this.adminPassword;
+      } else if (section === "sso") {
+        data.user_domain = this.isSsoOn ? this.userDomain : "";
+        data.access_group = this.isSsoOn ? this.accessGroup : "";
+      } else if (section === "rustdesk") {
+        data.rustdesk_enabled = this.isRustdeskEnabled;
+        if (this.isRustdeskEnabled) {
+          data.rustdesk_port = this.rustdeskPort;
+        }
+      } else if (section === "notifications") {
+        data.mail_from = this.mailFrom;
+      } else if (section === "certs") {
+        data.nats_port = this.natsPort;
+        data.org_name = this.orgName;
+        data.org_country = this.orgCountry;
+        data.agents_domain = this.agentsDomain;
+      }
+      return data;
+    },
+    saveSection(section) {
+      if (this.stillLoading || !this.validateSection(section)) {
         return;
       }
+      this.savingSection = section;
       this.loading.configureModule = true;
       this.error.configureModule = "";
-      const data = {
-        host: this.host,
-        lets_encrypt: this.isLetsEncryptEnabled,
-        nats_port: this.natsPort,
-        org_name: this.orgName,
-        org_country: this.orgCountry,
-        user_domain: this.isSsoOn ? this.userDomain : "",
-        access_group: this.isSsoOn ? this.accessGroup : "",
-        mail_from: this.mailFrom,
-        agents_domain: this.agentsDomain,
-        rustdesk_enabled: this.isRustdeskEnabled,
-      };
-      if (this.isRustdeskEnabled) {
-        data.rustdesk_port = this.rustdeskPort;
-      }
-      // Without a new password the backend keeps the current one
-      if (this.isAdminPasswordActive) {
-        data.admin_password = this.adminPassword;
-      }
+      this.errorSection = "";
+      const parts = this.sectionsOf[section] || [section];
+      const data = Object.assign({}, ...parts.map(this.sectionData));
       const fail = (message) => {
+        this.errorSection = section;
         this.error.configureModule = message;
         this.loading.configureModule = false;
       };
@@ -858,17 +1267,19 @@ export default {
           instance: this.instanceName,
         }),
         isNotificationHidden: false,
-        completed: this.configureModuleCompleted,
+        completed: () => this.configureModuleCompleted(section),
         validationFailed: this.configureModuleValidationFailed,
         aborted: fail,
         failed: fail,
       });
     },
-    configureModuleCompleted() {
+    configureModuleCompleted(section) {
       this.loading.configureModule = false;
-      this.adminPassword = "";
-      this.isChangeAdminPassword = false;
-      this.getConfiguration();
+      if (section === "first" || section === "admin") {
+        this.adminPassword = "";
+        this.isChangeAdminPassword = false;
+      }
+      this.getConfiguration(section === "first" ? "all" : section);
     },
   },
 };
@@ -876,15 +1287,6 @@ export default {
 
 <style scoped lang="scss">
 @import "../styles/carbon-utils";
-
-.section-title {
-  margin-top: $spacing-07;
-  margin-bottom: $spacing-05;
-}
-
-.section-title:first-child {
-  margin-top: 0;
-}
 
 .mg-bottom {
   margin-bottom: $spacing-06;
@@ -900,11 +1302,6 @@ export default {
 
 .locked-value {
   margin-bottom: $spacing-03;
-}
-
-.rustdesk-key {
-  font-family: monospace;
-  word-break: break-all;
 }
 
 .locked-label {
