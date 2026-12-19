@@ -38,6 +38,15 @@ install_agent() {
     arch=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
     if command -v apt-get >/dev/null; then
         curl -fsSLo "$tmp/agent.deb" "$RELEASES/v$version/openuem-agent_${version}_$arch.deb"
+        # The package asks for the NATS server in a loop that never ends without an answer.
+        # Its default VNC proxy port is 1433, not the 1443 of the Windows installer.
+        debconf-set-selections <<EOF
+openuem-agent openuem-agent/nats-server string $(cat "$tmp/bundle/server")
+openuem-agent openuem-agent/sftp-port string 2022
+openuem-agent openuem-agent/vnc-proxy-port string 1443
+EOF
+        # The postinst of the package calls sudo, missing on a minimal Debian
+        command -v sudo >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y sudo
         DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/agent.deb"
     elif command -v dnf >/dev/null; then
         # The package needs hwinfo, x11vnc and python3-passlib from EPEL on Enterprise Linux
