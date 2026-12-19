@@ -9,4 +9,9 @@ set -e
 exec 1>&2
 
 systemctl --user enable openuem.service openuem-enroll.service
+if grep -qx 'RUSTDESK_ENABLED=1' environment; then
+    systemctl --user enable rustdesk-app.service
+else
+    systemctl --user disable --now rustdesk-app.service
+fi
 runagent openuem-restart

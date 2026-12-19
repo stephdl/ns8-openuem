@@ -185,6 +185,68 @@
               class="maxwidth"
             />
 
+            <!-- remote assistance with RustDesk -->
+            <h4 class="section-title">{{ $t("settings.rustdesk_title") }}</h4>
+            <p class="section-description maxwidth">
+              {{ $t("settings.rustdesk_description") }}
+            </p>
+            <NsToggle
+              key="rustdeskEnabled"
+              value="rustdeskEnabled"
+              :label="$t('settings.rustdesk_enabled')"
+              v-model="isRustdeskEnabled"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <template v-if="isRustdeskEnabled">
+              <NsTextInput
+                type="number"
+                :min="rustdeskPortMin"
+                :max="rustdeskPortMax"
+                v-model.number="rustdeskPort"
+                :label="$t('settings.rustdesk_port')"
+                :helper-text="
+                  $t('settings.rustdesk_port_helper', rustdeskPortValues)
+                "
+                :invalid-message="
+                  $t(error.rustdesk_port, { port: rustdeskSuggestedPort })
+                "
+                :disabled="stillLoading"
+                class="mg-bottom maxwidth"
+                ref="rustdesk_port"
+              />
+              <div
+                v-if="rustdeskKey && rustdeskSaved"
+                class="locked-values mg-bottom maxwidth"
+              >
+                <div class="locked-value">
+                  <span class="locked-label">{{
+                    $t("settings.rustdesk_id_server")
+                  }}</span>
+                  <span>{{ configuredHost }}:{{ rustdeskSavedPort }}</span>
+                </div>
+                <div class="locked-value">
+                  <span class="locked-label">{{
+                    $t("settings.rustdesk_relay_server")
+                  }}</span>
+                  <span>{{ configuredHost }}:{{ rustdeskSavedPort + 1 }}</span>
+                </div>
+                <div class="locked-value">
+                  <span class="locked-label">{{
+                    $t("settings.rustdesk_key")
+                  }}</span>
+                  <span class="rustdesk-key">{{ rustdeskKey }}</span>
+                </div>
+              </div>
+            </template>
+
             <!-- notifications -->
             <h4 class="section-title">
               {{ $t("settings.notifications_title") }}
@@ -330,6 +392,9 @@ import { passwordError } from "@/lib/password";
 // Same characters the backend refuses in the certificate fields
 const DN_FORBIDDEN = /[,"'\\=+<>;#]/;
 const NO_DOMAIN = "-";
+// Same range as the backend: the five TCP ports stay below the cluster port range
+const RUSTDESK_PORT_MIN = 1025;
+const RUSTDESK_PORT_MAX = 19996;
 // Fields inside the advanced section: it must open before one of them gets the focus
 const ADVANCED_FIELDS = [
   "nats_port",
@@ -386,6 +451,14 @@ export default {
       groupsKey: 0,
       mailFrom: "",
       smarthostEnabled: true,
+      isRustdeskEnabled: false,
+      rustdeskPort: 0,
+      rustdeskSaved: false,
+      rustdeskSavedPort: 0,
+      rustdeskKey: "",
+      rustdeskSuggestedPort: "",
+      rustdeskPortMin: RUSTDESK_PORT_MIN,
+      rustdeskPortMax: RUSTDESK_PORT_MAX,
       loading: {
         getConfiguration: false,
         configureModule: false,
@@ -405,6 +478,7 @@ export default {
         user_domain: "",
         access_group: "",
         mail_from: "",
+        rustdesk_port: "",
       },
     };
   },
@@ -442,6 +516,16 @@ export default {
     },
     isConfigured() {
       return this.configuredHost !== "";
+    },
+    rustdeskPortValues() {
+      const p = Number.isInteger(this.rustdeskPort) ? this.rustdeskPort : 0;
+      return {
+        tcpFirst: p - 1,
+        tcpLast: p + 3,
+        udp: p,
+        min: RUSTDESK_PORT_MIN,
+        max: RUSTDESK_PORT_MAX,
+      };
     },
     isSsoOn() {
       return !!this.userDomain && this.userDomain !== NO_DOMAIN;
@@ -523,6 +607,11 @@ export default {
       this.adminPasswordSet = config.admin_password_set;
       this.mailFrom = config.mail_from;
       this.smarthostEnabled = config.smarthost_enabled;
+      this.isRustdeskEnabled = config.rustdesk_enabled;
+      this.rustdeskSaved = config.rustdesk_enabled;
+      this.rustdeskPort = config.rustdesk_port;
+      this.rustdeskSavedPort = config.rustdesk_port;
+      this.rustdeskKey = config.rustdesk_key;
       this.userDomains = config.user_domains;
       this.userDomainOptions = [
         {
@@ -634,6 +723,16 @@ export default {
       if (this.mailFrom && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.mailFrom)) {
         this.setError("mail_from", "settings.mail_from_invalid");
       }
+      if (
+        this.isRustdeskEnabled &&
+        !(
+          Number.isInteger(this.rustdeskPort) &&
+          this.rustdeskPort >= RUSTDESK_PORT_MIN &&
+          this.rustdeskPort <= RUSTDESK_PORT_MAX
+        )
+      ) {
+        this.setError("rustdesk_port", "settings.rustdesk_port_range");
+      }
       if (this.firstError && !this.firstError.endsWith("password")) {
         this.focusField(this.firstError);
       }
@@ -681,6 +780,12 @@ export default {
         const param = validationError.parameter;
         // A key, translated by the template like the client side errors
         this.error[param] = "settings." + validationError.error;
+        if (param === "rustdesk_port") {
+          this.rustdeskSuggestedPort = validationError.suggested_port || "";
+          if (!this.rustdeskSuggestedPort) {
+            this.error[param] = "settings.rustdesk_ports_in_use_no_free";
+          }
+        }
         if (param !== "admin_password" && !this.$refs[param]) {
           // No input shows this error: locked or removed field
           const message = this.$t(this.error[param]);
@@ -717,7 +822,11 @@ export default {
         access_group: this.isSsoOn ? this.accessGroup : "",
         mail_from: this.mailFrom,
         agents_domain: this.agentsDomain,
+        rustdesk_enabled: this.isRustdeskEnabled,
       };
+      if (this.isRustdeskEnabled) {
+        data.rustdesk_port = this.rustdeskPort;
+      }
       // Without a new password the backend keeps the current one
       if (this.isAdminPasswordActive) {
         data.admin_password = this.adminPassword;
@@ -776,6 +885,11 @@ export default {
 
 .locked-value {
   margin-bottom: $spacing-03;
+}
+
+.rustdesk-key {
+  font-family: monospace;
+  word-break: break-all;
 }
 
 .locked-label {

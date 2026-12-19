@@ -6,12 +6,16 @@
 #
 
 # Install the OpenUEM agent and enroll it into an NS8 OpenUEM instance.
-# Usage, as root: OPENUEM_TOKEN=<token> sh enroll.sh --server <host> [--pin sha256//<spki>]
+# Usage, as root: OPENUEM_TOKEN=<token> sh enroll.sh --server <host> [--pin sha256//<spki>] [--rustdesk]
 # The token comes from the Agents page of the module. It works once and expires after 24 hours.
+# --rustdesk installs the RustDesk client: the agent configures it but does not install it.
 
 set -eu
 
 RELEASES=https://github.com/open-uem/openuem-agent/releases/download
+# renovate: datasource=github-releases depName=rustdesk/rustdesk
+RUSTDESK_VERSION=1.5.5
+RUSTDESK_RELEASES=https://github.com/rustdesk/rustdesk/releases/download
 CONF=/etc/openuem-agent
 GROUP=openuem-agent
 
@@ -34,14 +38,46 @@ install_agent() {
     arch=$(uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
     if command -v apt-get >/dev/null; then
         curl -fsSLo "$tmp/agent.deb" "$RELEASES/v$version/openuem-agent_${version}_$arch.deb"
+        # The package asks for the NATS server in a loop that never ends without an answer.
+        # Its default VNC proxy port is 1433, not the 1443 of the Windows installer.
+        debconf-set-selections <<EOF
+openuem-agent openuem-agent/nats-server string $(cat "$tmp/bundle/server")
+openuem-agent openuem-agent/sftp-port string 2022
+openuem-agent openuem-agent/vnc-proxy-port string 1443
+EOF
+        # The postinst of the package calls sudo, missing on a minimal Debian
+        if ! command -v sudo >/dev/null; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y sudo
+        fi
         DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/agent.deb"
     elif command -v dnf >/dev/null; then
         # The package needs hwinfo, x11vnc and python3-passlib from EPEL on Enterprise Linux
-        # shellcheck disable=SC1091
-        if [ "$(. /etc/os-release; echo "$ID")" != fedora ]; then dnf install -y epel-release; fi
+        install_epel
         dnf install -y "$RELEASES/v$version/openuem-agent_${version}_$arch.rpm"
     else
         die "no apt-get or dnf found, install the agent package by hand"
+    fi
+}
+
+install_epel() {
+    # shellcheck disable=SC1091
+    if [ "$(. /etc/os-release; echo "$ID")" != fedora ]; then dnf install -y epel-release; fi
+}
+
+# The agent looks for /usr/bin/rustdesk and restarts the rustdesk service the package installs
+install_rustdesk() {
+    [ -x /usr/bin/rustdesk ] && return 0
+    arch=$(uname -m)
+    if command -v apt-get >/dev/null; then
+        curl -fsSLo "$tmp/rustdesk.deb" "$RUSTDESK_RELEASES/$RUSTDESK_VERSION/rustdesk-$RUSTDESK_VERSION-$arch.deb"
+        DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/rustdesk.deb"
+    elif command -v dnf >/dev/null; then
+        # libxdo comes from EPEL on Enterprise Linux
+        install_epel
+        dnf install -y "$RUSTDESK_RELEASES/$RUSTDESK_VERSION/rustdesk-$RUSTDESK_VERSION-0.$arch.rpm"
+    else
+        die "no apt-get or dnf found, install RustDesk by hand"
     fi
 }
 
@@ -72,11 +108,12 @@ open_firewall() {
 }
 
 main() {
-    server='' pin=''
+    server='' pin='' rustdesk=''
     while [ $# -gt 0 ]; do
         case $1 in
             --server) server=${2:-}; shift 2 ;;
             --pin) pin=${2:-}; shift 2 ;;
+            --rustdesk) rustdesk=1; shift ;;
             *) die "unknown option $1" ;;
         esac
     done
@@ -100,6 +137,7 @@ main() {
     version=$(cat "$tmp/bundle/version")
 
     install_agent
+    [ -z "$rustdesk" ] || install_rustdesk
     # The units run with Group=openuem-agent but the RPM does not create it: systemd then refuses to start
     getent group "$GROUP" >/dev/null || groupadd -r "$GROUP"
 

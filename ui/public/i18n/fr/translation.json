@@ -203,6 +203,18 @@
     "access_group_required": "Choisissez le groupe d'accès",
     "access_group_not_found": "Groupe introuvable dans ce domaine",
     "locked_by_agents": "Impossible de modifier ceci tant que des agents sont enrôlés",
-    "agents_count_unknown": "Le module ne tourne pas, les agents enrôlés ne peuvent pas être comptés. Démarrez-le avant de modifier ce champ"
+    "agents_count_unknown": "Le module ne tourne pas, les agents enrôlés ne peuvent pas être comptés. Démarrez-le avant de modifier ce champ",
+    "rustdesk_title": "Assistance à distance avec RustDesk",
+    "rustdesk_description": "Lance un serveur d'ID et de relais RustDesk dans ce module. La console envoie son adresse et sa clé aux ordinateurs : aucun certificat à importer et aucun port entrant sur les ordinateurs. Installez le client RustDesk sur les ordinateurs et sur votre propre ordinateur.",
+    "rustdesk_enabled": "Serveur RustDesk",
+    "rustdesk_port": "Port de base RustDesk",
+    "rustdesk_port_helper": "Le nœud ouvre les ports TCP {tcpFirst} à {tcpLast} et le port UDP {udp}. De {min} à {max}, hors de la plage de ports du cluster",
+    "rustdesk_port_range": "Saisissez un port de 1025 à 19996",
+    "rustdesk_ports_in_use": "Un de ces ports est déjà utilisé sur le nœud. Essayez {port}",
+    "rustdesk_ports_in_use_no_free": "Un de ces ports est déjà utilisé sur le nœud, et aucun bloc libre n'a été trouvé",
+    "rustdesk_id_server": "Serveur d'ID",
+    "rustdesk_relay_server": "Serveur relais",
+    "rustdesk_key": "Clé",
+    "port_in_rustdesk_block": "Ce port fait partie du bloc RustDesk de ce module"
   }
 }

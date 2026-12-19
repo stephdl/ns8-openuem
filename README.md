@@ -22,15 +22,16 @@ flowchart LR
 ```
 
 The admin console goes through Traefik. Agents connect straight to NATS on a public TCP port,
-4433 by default, with a client certificate. Remote assistance goes from the admin browser
-straight to the computer, never through NS8.
+4433 by default, with a client certificate. Remote assistance with VNC goes from the admin
+browser straight to the computer, never through NS8. Remote assistance with RustDesk goes
+through the RustDesk server the module can run, on fixed ports below 20000.
 
 ## Documentation
 
 - [Admin guide](docs/admin-guide.md): install, settings, single sign-on, enroll agents, backup
   and restore, troubleshooting.
-- [Remote assistance](docs/remote-assistance.md): VNC on the computers, DNS, and the CA the
-  admin browser must trust.
+- [Remote assistance](docs/remote-assistance.md): the RustDesk server of the module, or VNC on
+  the computers with DNS and the CA the admin browser must trust.
 - [Architecture](docs/architecture.md): network, containers, certificates, enrollment, actions.
 
 ## Quick start

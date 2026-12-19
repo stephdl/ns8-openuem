@@ -8,7 +8,7 @@
 [Unit]
 Description=Podman openuem.service
 Requires=postgres-app.service openuem-certs.service ocsp-app.service nats-app.service openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service console-app.service
-Before=postgres-app.service openuem-certs.service ocsp-app.service nats-app.service openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service console-app.service dex-app.service
+Before=postgres-app.service openuem-certs.service ocsp-app.service nats-app.service openuem-worker@notifications.service openuem-worker@cert-manager.service openuem-worker@agents.service console-app.service dex-app.service rustdesk-app.service
 
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n
@@ -22,7 +22,10 @@ ExecStartPre=/bin/rm -f %t/openuem.pid %t/openuem.pod-id
 # The host name leads to 127.0.0.2, where Dex answers on 443: the console reaches the issuer
 # without Let's Encrypt. Not 127.0.0.1: podman shares that line with container names and drops it.
 # TCP_PORTS is split here and never stored: the core gives a clone or a restore new ports.
+# The RustDesk ports are published only when RustDesk is on: a change recreates the pod.
 ExecStartPre=/bin/bash -c 'IFS=, read -r console ocsp dex _ <<<"$$TCP_PORTS"; \
+    rustdesk=(); if [[ "$${RUSTDESK_ENABLED}" == 1 ]]; then p=$${RUSTDESK_PORT}; \
+    rustdesk=(--publish $$((p - 1))-$$((p + 3)):$$((p - 1))-$$((p + 3)) --publish $$p:$$p/udp); fi; \
     exec /usr/bin/podman pod create --infra-conmon-pidfile %t/openuem.pid \
     --pod-id-file %t/openuem.pod-id \
     --name openuem \
@@ -34,6 +37,7 @@ ExecStartPre=/bin/bash -c 'IFS=, read -r console ocsp dex _ <<<"$$TCP_PORTS"; \
     --publish $${NATS_PORT}:$${NATS_PORT} \
     --add-host=$${TRAEFIK_HOST}:127.0.0.2 \
     --add-host=nats-server:127.0.0.1 \
+    "$${rustdesk[@]}" \
     --replace'
 ExecStart=/usr/bin/podman pod start --pod-id-file %t/openuem.pod-id
 ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/openuem.pod-id -t 10

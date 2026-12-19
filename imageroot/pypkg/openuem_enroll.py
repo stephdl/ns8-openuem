@@ -367,6 +367,9 @@ def enrollment(computer, token, expires, pins):
     if pins:
         shell += f" --pin '{pins['spki']}'"
         ps_args += f" -CertHash '{pins['cert']}'"
+    if os.environ.get("RUSTDESK_ENABLED") == "1":
+        shell += " --rustdesk"
+        ps_args += " -RustDesk"
     # TLS 1.2 before irm: Windows PowerShell 5.1 may still default to TLS 1.0, which GitHub refuses
     powershell = (f"& {{ [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072;"
                   f" $env:OPENUEM_TOKEN='{token}'; try {{ & ([scriptblock]::Create((irm {SCRIPTS}/{ref}/scripts/enroll.ps1)))"

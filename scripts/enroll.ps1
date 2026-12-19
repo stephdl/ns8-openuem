@@ -4,16 +4,20 @@
 #
 
 # Install the OpenUEM agent and enroll it into an NS8 OpenUEM instance.
-# Usage, as administrator: $env:OPENUEM_TOKEN='<token>'; & .\enroll.ps1 -Server <host> [-CertHash <sha256>]
+# Usage, as administrator: $env:OPENUEM_TOKEN='<token>'; & .\enroll.ps1 -Server <host> [-CertHash <sha256>] [-RustDesk]
 # The token comes from the Agents page of the module. It works once and expires after 24 hours.
+# -RustDesk installs the RustDesk client: the agent configures it but does not install it.
 
 param(
     [Parameter(Mandatory = $true)][string]$Server,
-    [string]$CertHash = ''
+    [string]$CertHash = '',
+    [switch]$RustDesk
 )
 
 $ErrorActionPreference = 'Stop'
 $Releases = 'https://github.com/open-uem/openuem-agent/releases/download'
+# renovate: datasource=github-releases depName=rustdesk/rustdesk
+$RustDeskVersion = '1.5.5'
 
 # Compiled, not a script block: .NET runs the TLS callback on a thread without a PowerShell runspace,
 # where a script block fails and the request dies with "the underlying connection was closed"
@@ -58,6 +62,16 @@ function Get-Bundle {
     finally { $response.Close() }
 }
 
+# The agent looks for C:\Program Files\RustDesk\rustdesk.exe, where the MSI installs it
+function Install-RustDesk($dir) {
+    if (Test-Path "$env:ProgramFiles\RustDesk\rustdesk.exe") { return }
+    $msi = Join-Path $dir 'rustdesk.msi'
+    Invoke-WebRequest -UseBasicParsing -OutFile $msi `
+        "https://github.com/rustdesk/rustdesk/releases/download/$RustDeskVersion/rustdesk-$RustDeskVersion-x86_64.msi"
+    $msiRun = Start-Process -Wait -PassThru -FilePath msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/qn')
+    if ($msiRun.ExitCode -ne 0) { throw "The RustDesk installer failed with exit code $($msiRun.ExitCode)" }
+}
+
 function Main {
     $admin = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
     if (-not $admin.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run PowerShell as administrator' }
@@ -82,6 +96,7 @@ function Main {
         if ((Get-Service openuem-agent -ErrorAction SilentlyContinue).Status -ne 'Running') {
             throw 'The openuem-agent service is not running after the installation'
         }
+        if ($RustDesk) { Install-RustDesk $dir }
         Write-Host "OpenUEM agent enrolled into $($bundle.server)"
     }
     finally { Remove-Item -Recurse -Force $dir }

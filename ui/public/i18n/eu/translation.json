@@ -203,6 +203,18 @@
     "access_group_required": "Aukeratu sarbide-taldea",
     "access_group_not_found": "Taldea ez da domeinu honetan aurkitu",
     "locked_by_agents": "Ezin da aldatu agenteak erregistratuta dauden bitartean",
-    "agents_count_unknown": "Modulua ez dago martxan, eta ezin dira erregistratutako agenteak zenbatu. Abiarazi eremu hau aldatu aurretik"
+    "agents_count_unknown": "Modulua ez dago martxan, eta ezin dira erregistratutako agenteak zenbatu. Abiarazi eremu hau aldatu aurretik",
+    "rustdesk_title": "Urruneko laguntza RustDesk-ekin",
+    "rustdesk_description": "RustDesk ID eta errele zerbitzari bat abiarazten du modulu honetan. Kontsolak bere helbidea eta gakoa bidaltzen dizkie ordenagailuei: ez dago ziurtagiririk inportatu beharrik, ezta sarrerako atakarik ere ordenagailuetan. Instalatu RustDesk bezeroa ordenagailuetan eta zure ordenagailuan.",
+    "rustdesk_enabled": "RustDesk zerbitzaria",
+    "rustdesk_port": "RustDesk oinarrizko ataka",
+    "rustdesk_port_helper": "Nodoak {tcpFirst}-{tcpLast} TCP atakak eta {udp} UDP ataka irekitzen ditu. {min}-tik {max}-ra, klusterraren ataka-tartetik kanpo",
+    "rustdesk_port_range": "Idatzi 1025 eta 19996 arteko ataka bat",
+    "rustdesk_ports_in_use": "Ataka hauetako bat erabiltzen ari da nodoan. Saiatu {port}",
+    "rustdesk_ports_in_use_no_free": "Ataka hauetako bat erabiltzen ari da nodoan, eta ez da bloke librerik aurkitu",
+    "rustdesk_id_server": "ID zerbitzaria",
+    "rustdesk_relay_server": "Errele zerbitzaria",
+    "rustdesk_key": "Gakoa",
+    "port_in_rustdesk_block": "Ataka hau modulu honen RustDesk blokearen parte da"
   }
 }

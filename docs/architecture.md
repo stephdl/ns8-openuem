@@ -20,6 +20,7 @@ flowchart LR
             DEX["Dex :5556"]
             OCSP["OCSP responder :8000"]
             NATS["NATS :NATS_PORT"]
+            RD["RustDesk hbbs, hbbr<br/>:P-1 to :P+3"]
         end
     end
     AG -- "TLS, client certificate" --> FW --> NATS
@@ -30,6 +31,7 @@ flowchart LR
     T -- "/dex" --> DEX
     T -- "/ocsp" --> OCSP
     T -- "/enroll" --> E
+    AG -. "RustDesk" .-> FW --> RD
     A -. "wss :1443" .-> AG
     CON -. "SFTP :2022" .-> AG
 ```
@@ -44,9 +46,17 @@ They listen on 127.0.0.1 only, and Traefik routes to them:
 | `https://<host>/enroll` | enrollment server | prefix stripped |
 | `http://<host>/ocsp` | OCSP responder | plain HTTP, like every OCSP responder |
 
-NATS is the only public port of the pod. It is a setting of the module, 4433 by default, and
-not taken from the NS8 allocator. The NATS port of a second instance on the node starts at the
-next free port. The port must stay outside the allocator range, 20000 to 45000.
+NATS is the only public port of the pod when RustDesk is off. It is a setting of the module,
+4433 by default, and not taken from the NS8 allocator. The NATS port of a second instance on the
+node starts at the next free port. The port must stay outside the allocator range, 20000 to
+45000.
+
+When RustDesk is on, the pod also publishes the RustDesk block: P-1 to P+3 in TCP and P in UDP,
+11116 by default. The NS8 allocator cannot give it: hbbs needs a UDP port with the same number as
+its main TCP port, and the allocator gives TCP and UDP ports apart. The block stays below 20000.
+configure-module refuses a block where a port is used by another OpenUEM instance, by the NATS
+port or by any process of the node, and proposes the next free one. The ports are published at
+pod creation: turning RustDesk on or off, or a new base port, recreates the pod.
 
 NATS checks the OCSP status of each client certificate at `http://<host>/ocsp`. Inside the pod
 the host name leads to Dex, so NATS goes through the node Traefik as an HTTP proxy, reached at
@@ -98,10 +108,11 @@ flowchart TB
         S3["certs-signature.json<br/>fields written in the certificates"]
         S5["computers.json<br/>declared computers and their serials"]
         S4["openuem.pg_dump<br/>during the backup only"]
+        S5["rustdesk/<br/>id_ed25519, id_ed25519.pub"]
     end
     ACT --> State
     ACT --> APPLY["bin/openuem-apply-config"]
-    APPLY -- "login methods, admin password,<br/>smarthost, single sign-on" --> DB[(PostgreSQL)]
+    APPLY -- "login methods, admin password,<br/>smarthost, RustDesk, single sign-on" --> DB[(PostgreSQL)]
     EV["events<br/>smarthost-changed<br/>user-domain-changed"] --> APPLY
 ```
 
@@ -112,7 +123,8 @@ Only the database goes into the backup, as a dump.
 `openuem-apply-config` writes the NS8 settings into the OpenUEM database. It waits for the
 console, which creates its tables and the `openuem` account at the first start. Then it turns
 off certificate login and self registration, sets the admin password as an argon2id hash,
-copies the smarthost, and configures single sign-on. It runs under a lock: configure-module,
+copies the smarthost, writes the RustDesk server in the global row of `rustdesks`, and configures
+single sign-on. It runs under a lock: configure-module,
 the update and the two events can call it at the same time.
 
 ## Certificates
@@ -209,6 +221,9 @@ is refused: those agents would be lost.
 Restore and clone keep the NATS port. When another instance of the node holds it, the module
 does not start and logs a warning. A clone on the same node is also removed from the list of
 units the core enables, so it never fights the source for the port.
+
+The RustDesk key pair is in the backup. A restore or a clone keeps its RustDesk block when it is
+free, else it moves to the next free block.
 
 A clone without route, because the source owns the host, is not locked by its agents: those
 agents talk to the source.
