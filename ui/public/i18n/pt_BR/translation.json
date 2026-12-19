@@ -188,6 +188,8 @@
     "notifications_description": "O OpenUEM envia seus e-mails de notificação pelo servidor de e-mail do cluster.",
     "smarthost_missing_title": "Nenhum servidor de e-mail configurado",
     "smarthost_missing_description": "Os e-mails de notificação não podem ser enviados até você configurar o smarthost do cluster.",
+    "smarthost_configured_title": "Servidor de e-mail",
+    "smarthost_configured_description": "Os e-mails de notificação são enviados por {host}, porta {port}.",
     "go_to_smarthost": "Ir para as configurações do smarthost",
     "mail_from": "Endereço do remetente",
     "mail_from_helper": "Deixe vazio para usar noreply@ seguido do nome do host",
