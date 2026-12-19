@@ -651,6 +651,7 @@ export default {
 .locked-label {
   display: inline-block;
   min-width: 14rem;
+  margin-right: $spacing-05;
   font-weight: 600;
 }
 

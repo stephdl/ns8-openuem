@@ -1120,13 +1120,19 @@ export default {
       if (parts.includes("admin") && this.isAdminPasswordActive) {
         const v = this.adminPasswordValidation;
         const error = passwordError(this.adminPassword);
+        // The password takes the focus only when no field above it is invalid
+        const focusPassword = !this.firstError;
         if (error) {
           this.error.admin_password = error;
-          this.focusAdminPassword = { element: "newPassword" };
+          if (focusPassword) {
+            this.focusAdminPassword = { element: "newPassword" };
+          }
           this.firstError = this.firstError || "admin_password";
         } else if (!v || !v.isEqualOk) {
           this.error.admin_password_confirm = "settings.password_mismatch";
-          this.focusAdminPassword = { element: "confirmPassword" };
+          if (focusPassword) {
+            this.focusAdminPassword = { element: "confirmPassword" };
+          }
           this.firstError = this.firstError || "admin_password";
         }
       }
