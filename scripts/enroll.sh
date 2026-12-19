@@ -46,7 +46,10 @@ openuem-agent openuem-agent/sftp-port string 2022
 openuem-agent openuem-agent/vnc-proxy-port string 1443
 EOF
         # The postinst of the package calls sudo, missing on a minimal Debian
-        command -v sudo >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y sudo
+        if ! command -v sudo >/dev/null; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y sudo
+        fi
         DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/agent.deb"
     elif command -v dnf >/dev/null; then
         # The package needs hwinfo, x11vnc and python3-passlib from EPEL on Enterprise Linux
