@@ -66,13 +66,7 @@ Check if openuem can be configured
 
 Check if openuem works as expected
     Wait Until Keyword Succeeds    5 min    10s    Database answers
-    Wait Until Keyword Succeeds    5 min    10s    Get computer
-    [Arguments]    ${hostname}
-    ${output} =    Run module action    list-computers
-    &{computer} =    Evaluate    next(filter(lambda c, h=$hostname: c['hostname'] == h, json.loads($output)['computers']))    modules=json
-    RETURN    ${computer}
-
-Console answers
+    Wait Until Keyword Succeeds    5 min    10s    Console answers
 
 Check if a computer can be added and enrolled once
     ${output} =    Run module action    add-computer    {"hostname": "pc-robot-01"}
