@@ -157,6 +157,18 @@
     "access_group_required": "Elija el grupo de acceso",
     "access_group_not_found": "Grupo no encontrado en este dominio",
     "locked_by_agents": "No se puede cambiar mientras haya agentes registrados",
-    "agents_count_unknown": "El módulo no está en ejecución, no se pueden contar los agentes registrados. Inícielo antes de cambiar este campo"
+    "agents_count_unknown": "El módulo no está en ejecución, no se pueden contar los agentes registrados. Inícielo antes de cambiar este campo",
+    "rustdesk_title": "Asistencia remota con RustDesk",
+    "rustdesk_description": "Ejecuta un servidor de ID y de retransmisión RustDesk en este módulo. La consola envía su dirección y su clave a los equipos: ningún certificado que importar y ningún puerto de entrada en los equipos. Instala el cliente RustDesk en los equipos y en tu propio equipo.",
+    "rustdesk_enabled": "Servidor RustDesk",
+    "rustdesk_port": "Puerto base de RustDesk",
+    "rustdesk_port_helper": "El nodo abre los puertos TCP {tcpFirst} a {tcpLast} y el puerto UDP {udp}. De {min} a {max}, fuera del rango de puertos del clúster",
+    "rustdesk_port_range": "Introduce un puerto de 1025 a 19996",
+    "rustdesk_ports_in_use": "Uno de estos puertos ya está en uso en el nodo. Prueba {port}",
+    "rustdesk_ports_in_use_no_free": "Uno de estos puertos ya está en uso en el nodo y no se encontró ningún bloque libre",
+    "rustdesk_id_server": "Servidor de ID",
+    "rustdesk_relay_server": "Servidor de retransmisión",
+    "rustdesk_key": "Clave",
+    "port_in_rustdesk_block": "Este puerto forma parte del bloque RustDesk de este módulo"
   }
 }
