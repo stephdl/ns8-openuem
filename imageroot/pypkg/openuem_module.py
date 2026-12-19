@@ -475,6 +475,14 @@ def write_enroll_tls(host):
         ca_cert = x509.load_pem_x509_certificate(f.read())
     with open(os.path.join(CERTS_DIR, "ca", "ca.key"), "rb") as f:
         ca_key = serialization.load_pem_private_key(f.read(), password=None)
+    # The key id of the CA as written in its certificate. Go 1.25 and later fill it with a truncated
+    # SHA-256, not the SHA-1 of RFC 5280: an AKI computed here would not match, and OpenSSL then
+    # cannot find the issuer (error 20)
+    try:
+        ca_ski = ca_cert.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value
+        aki = x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ca_ski)
+    except x509.ExtensionNotFound:
+        aki = None
     cer = os.path.join(ENROLL_DIR, "tls.cer")
     key_path = os.path.join(ENROLL_DIR, "tls.key")
     try:
@@ -488,23 +496,29 @@ def write_enroll_tls(host):
             current_key = serialization.load_pem_private_key(f.read(), password=None)
         # The key and the certificate are two writes: an interrupted one leaves a pair that does not match
         same_key = current_key.public_key().public_numbers() == current.public_key().public_numbers()
-        if names.get_values_for_type(x509.DNSName) == [host] and left.days > 60 and same_key:
+        # A certificate issued before this check may carry an AKI that does not match the CA
+        try:
+            current_aki = current.extensions.get_extension_for_class(x509.AuthorityKeyIdentifier).value
+        except x509.ExtensionNotFound:
+            current_aki = None
+        if names.get_values_for_type(x509.DNSName) == [host] and left.days > 60 and same_key and current_aki == aki:
             return False
     except (FileNotFoundError, ValueError, TypeError, InvalidSignature, x509.ExtensionNotFound):
         pass
     key = ec.generate_private_key(ec.SECP256R1())
     now = datetime.datetime.now(datetime.timezone.utc)
-    cert = (x509.CertificateBuilder()
-            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)]))
-            .issuer_name(ca_cert.subject).public_key(key.public_key())
-            .serial_number(x509.random_serial_number())
-            .not_valid_before(now - datetime.timedelta(minutes=5))
-            .not_valid_after(now + datetime.timedelta(days=825))
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), critical=False)
-            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
-            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
-            .sign(ca_key, hashes.SHA256()))
+    builder = (x509.CertificateBuilder()
+               .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)]))
+               .issuer_name(ca_cert.subject).public_key(key.public_key())
+               .serial_number(x509.random_serial_number())
+               .not_valid_before(now - datetime.timedelta(minutes=5))
+               .not_valid_after(now + datetime.timedelta(days=825))
+               .add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), critical=False)
+               .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+               .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False))
+    if aki:
+        builder = builder.add_extension(aki, critical=False)
+    cert = builder.sign(ca_key, hashes.SHA256())
     write_private(key_path, key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode())
     write_private(cer, cert.public_bytes(serialization.Encoding.PEM).decode(), 0o644)
