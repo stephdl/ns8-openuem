@@ -22,6 +22,55 @@ Get configuration
     &{config} =    Evaluate    json.loads($output)    modules=json
     RETURN    ${config}
 
+Run task
+    [Arguments]    ${action}    ${data}={}
+    ${output}  ${rc} =    Execute Command
+    ...    api-cli run ${action} --data '${data}'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    ${response} =    Evaluate    json.loads($output)    modules=json
+    RETURN    ${response}
+
+Configure fails with
+    [Documentation]    An empty ${error} checks the exit code only.
+    [Arguments]    ${data}    ${error}=${EMPTY}    ${target}=${module_id}
+    ${output}  ${rc} =    Execute Command
+    ...    api-cli run module/${target}/configure-module --data '${data}'
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}  0    ${output}
+    IF    $error
+        Should Contain    ${output}    ${error}
+    END
+
+Configuration is unchanged
+    [Arguments]    ${before}
+    &{config} =    Get configuration
+    Should Be Equal    ${config.host}    ${before.host}
+    Should Be Equal    ${config.org_name}    ${before.org_name}
+    Should Be Equal    ${config.nats_port}    ${before.nats_port}
+
+Module env
+    [Arguments]    ${name}
+    ${value} =    Execute Command    runagent -m ${module_id} printenv ${name}
+    Should Not Be Empty    ${value}
+    RETURN    ${value.strip()}
+
+Remove the other instance
+    ${other} =    Get Variable Value    ${other_id}
+    IF    $other
+        Execute Command    remove-module --no-preserve ${other}
+    END
+
+Remove the test backup
+    ${bid} =    Get Variable Value    ${backup_id}
+    IF    $bid
+        Execute Command    api-cli run cluster/remove-backup --data '{"id":${bid}}'
+    END
+    ${created} =    Get Variable Value    ${repository_created}    ${FALSE}
+    IF    ${created}
+        Execute Command    api-cli run cluster/remove-backup-repository --data '{"id":"${repository}"}'
+    END
+
 Get computer
     [Arguments]    ${hostname}
     ${output} =    Run module action    list-computers
@@ -136,6 +185,14 @@ Check if a configuration without host is refused
     ...    return_rc=True  return_stdout=False
     Should Not Be Equal As Integers    ${rc}  0
 
+Check if the first configuration needs an admin password
+    Configure fails with
+    ...    {"host": "${HOST}", "lets_encrypt": false, "org_name": "Robot", "org_country": "FR"}
+    ...    admin_password_required
+    &{config} =    Get configuration
+    Should Be Equal    ${config.host}    ${EMPTY}
+    Should Not Be True    ${config.admin_password_set}
+
 Take screenshots of the first setup
     [Documentation]    The instance is not configured yet. Tagged ui: the shared runner
     ...                skips it unless RUN_UI_TESTS is true, since it needs a browser.
@@ -158,6 +215,70 @@ Check if openuem can be configured
 Check if openuem works as expected
     Wait Until Keyword Succeeds    5 min    10s    Database answers
     Wait Until Keyword Succeeds    5 min    10s    Console answers
+
+Check if a weak admin password is refused
+    &{before} =    Get configuration
+    # No quote, backtick, $ or ! here: the data goes through single quotes in the shell
+    Configure fails with    {"admin_password": "Short.1a"}    password_length
+    Configure fails with    {"admin_password": "Robot Test Pass1."}    password_characters
+    Configure fails with    {"admin_password": "robot.test.pass1"}    password_classes
+    Configuration is unchanged    ${before}
+
+Check if a wrong organization is refused
+    &{before} =    Get configuration
+    Configure fails with    {"org_name": "${SPACE * 3}"}    org_name_required
+    Configure fails with    {"org_name": "Robot, Inc"}    forbidden_characters
+    # The input schema refuses it, with no error name of our own
+    Configure fails with    {"org_country": "fr"}
+    Configuration is unchanged    ${before}
+    &{config} =    Get configuration
+    Should Be Equal    ${config.org_country}    FR
+
+Check if a NATS port in the allocator range is refused
+    &{before} =    Get configuration
+    Configure fails with    {"nats_port": 30000}    port_in_allocator_range
+    Configuration is unchanged    ${before}
+
+Check if a NATS port in the RustDesk block is refused
+    &{before} =    Get configuration
+    # The block of base port 15001 is 15000 to 15004
+    Configure fails with    {"nats_port": 15000, "rustdesk_enabled": true, "rustdesk_port": 15001}    port_in_rustdesk_block
+    Configuration is unchanged    ${before}
+    &{config} =    Get configuration
+    Should Not Be True    ${config.rustdesk_enabled}
+
+Check if a NATS port in use is refused
+    &{before} =    Get configuration
+    ${enroll} =    Module env    ENROLL_PORT
+    # Any TCP listener of the node below the allocator range, except our own ports
+    ${port} =    Execute Command
+    ...    ss -Htln | awk -v nats=${before.nats_port} -v enroll=${enroll} '{n = split($4, a, ":"); p = a[n] + 0; if (p >= 1024 && p <= 19999 && p != nats && p != enroll) print p}' | sort -nu | head -n 1
+    Should Not Be Empty    ${port}    No TCP port in use between 1024 and 19999 on the node
+    Configure fails with    {"nats_port": ${port}}    port_in_use
+    Configuration is unchanged    ${before}
+
+Check if a NATS port of another instance is refused
+    ${output}  ${rc} =    Execute Command    add-module ${IMAGE_URL} 1
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    &{output} =    Evaluate    ${output}
+    Set Suite Variable    ${other_id}    ${output.module_id}
+    # Only other OpenUEM instances count: give the unconfigured one a NATS port
+    ${output}  ${rc} =    Execute Command    runagent redis-exec HSET module/${other_id}/environment NATS_PORT 4500
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    &{before} =    Get configuration
+    Configure fails with    {"nats_port": 4500}    port_used_by_module
+    Configuration is unchanged    ${before}
+
+Check if a host routed by Traefik is refused
+    [Teardown]    Remove the other instance
+    ${other} =    Get Variable Value    ${other_id}
+    Should Be True    $other    The other instance was not installed
+    # The route of the main instance answers for this host
+    Configure fails with
+    ...    {"host": "${HOST}", "lets_encrypt": false, "admin_password": "${ADMIN_PASSWORD}", "org_name": "Robot", "org_country": "FR"}
+    ...    domain_already_used_in_traefik    ${other}
 
 Check if a computer can be added and enrolled once
     ${enrollment}  ${token}  ${port}  ${thumb} =    Create install commands    pc-robot-01
@@ -355,7 +476,67 @@ Check if the enrollment certificate follows a host change
     Run module action    remove-computer    {"id": "${computer.id}"}
     Execute Command    rm -f /tmp/bundle.tgz /tmp/enroll-ca.cer /tmp/enroll-server.cer
 
-Check if openuem is removed correctly
+Check if openuem can be backed up and restored
+    [Teardown]    Remove the test backup
+    &{before} =    Get configuration
+    ${uuid} =    Module env    MODULE_UUID
+    ${node} =    Module env    NODE_ID
+    # A repository URL must be unique: reuse the node local one if it exists
+    ${ip} =    Execute Command    redis-cli hget node/${node}/vpn ip_address
+    ${url} =    Set Variable    webdav:http://${ip.strip()}:4694
+    ${repos} =    Run task    cluster/list-backup-repositories
+    ${found} =    Evaluate    [r["id"] for r in $repos["repositories"] if r["url"] == $url]
+    IF    ${found}
+        Set Suite Variable    ${repository}    ${found}[0]
+    ELSE
+        ${out} =    Run task    cluster/add-backup-repository
+        ...    {"provider":"cluster","name":"openuem-test","url":"${url}","password":"","parameters":{}}
+        Set Suite Variable    ${repository}    ${out}[id]
+        Set Suite Variable    ${repository_created}    ${TRUE}
+    END
+    # run-backup skips a disabled backup, so enable it on a far schedule
+    ${bid} =    Run task    cluster/add-backup
+    ...    {"name":"openuem-test","instances":["${module_id}"],"repository":"${repository}","schedule":"*-12-31 03:17:00","retention":1,"enabled":true}
+    Set Suite Variable    ${backup_id}    ${bid}
+    ${output}  ${rc} =    Execute Command    api-cli run cluster/run-backup --data '{"id":${backup_id}}'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    ${snapshots} =    Run task    cluster/read-backup-snapshots
+    ...    {"repository":"${repository}","path":"openuem/${uuid}"}
+    Should Not Be Empty    ${snapshots}
+    ${snapshot} =    Set Variable    ${snapshots}[-1][id]
+    # Remove first: with replace, the old instance would still hold the NATS port and the restored one would not start
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
+    ${out} =    Run task    cluster/restore-module
+    ...    {"repository":"${repository}","path":"openuem/${uuid}","snapshot":"${snapshot}","node":${node},"replace":false}
+    Set Global Variable    ${module_id}    ${out}[module_id]
+    &{config} =    Get configuration
+    Should Be Equal    ${config.host}    ${before.host}
+    Should Be Equal    ${config.org_name}    ${before.org_name}
+    Wait Until Keyword Succeeds    5 min    10s    Database answers
+
+Check if openuem is removed correctly
+    &{config} =    Get configuration
+    # The restore allocated the enrollment port again
+    ${enroll} =    Module env    ENROLL_PORT
+    ${output} =    Execute Command    firewall-cmd --info-service=${module_id}
+    Should Contain    ${output}    ${config.nats_port}/tcp
+    Should Contain    ${output}    ${enroll}/tcp
+    Set Suite Variable    ${removed_id}    ${module_id}
+    Set Suite Variable    ${removed_nats_port}    ${config.nats_port}
+    Set Suite Variable    ${removed_enroll_port}    ${enroll}
+    ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+
+Check if the firewall is closed after the removal
+    ${rc} =    Execute Command    firewall-cmd --info-service=${removed_id}
+    ...    return_rc=True  return_stdout=False  return_stderr=False
+    Should Not Be Equal As Integers    ${rc}  0
+    ${services} =    Execute Command    firewall-cmd --list-services
+    Should Not Contain    ${services}    ${removed_id}
+    ${ports} =    Execute Command    firewall-cmd --list-ports
+    Should Not Contain    ${ports}    ${removed_nats_port}/tcp
+    Should Not Contain    ${ports}    ${removed_enroll_port}/tcp
