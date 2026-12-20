@@ -4,6 +4,8 @@
 #
 
 # Signs a certificate for the computer of a valid enrollment token. It runs on the node, outside the pod.
+# Each start checks the TLS certificate of the public port, so a host change, a new CA, a restore
+# or a clone gets a new one.
 
 [Unit]
 Description=OpenUEM agent enrollment endpoint
@@ -13,8 +15,10 @@ After=openuem-certs.service
 EnvironmentFile=%S/state/environment
 Environment=PYTHONPATH=%S/pypkg
 WorkingDirectory=%S/state
+ExecStartPre=/usr/local/bin/runagent openuem-enroll-cert
 ExecStart=/usr/bin/python3 %S/bin/openuem-enroll-server
 Restart=always
+RestartSec=10
 SyslogIdentifier=%u
 
 [Install]

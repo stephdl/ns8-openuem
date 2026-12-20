@@ -6,8 +6,9 @@
 #
 
 # Install the OpenUEM agent and enroll it into an NS8 OpenUEM instance.
-# Usage, as root: OPENUEM_TOKEN=<token> sh enroll.sh --server <host> [--pin sha256//<spki>] [--rustdesk]
+# Usage, as root: OPENUEM_TOKEN=<token> sh enroll.sh --server <host> --port <port> --ca-sha256 <hex> [--rustdesk]
 # The token comes from the Agents page of the module. It works once and expires after 24 hours.
+# --ca-sha256 is the SHA-256 of the OpenUEM CA: the script trusts the enrollment port through this CA only.
 # --rustdesk installs the RustDesk client: the agent configures it but does not install it.
 
 set -eu
@@ -24,13 +25,32 @@ die() {
     exit 1
 }
 
-fetch_bundle() {
-    # A self-signed console certificate is trusted through its pinned key, never skipped blindly
-    if [ -n "$pin" ]; then
-        curl -fsS --insecure --pinnedpubkey "$pin" -o "$1" "https://$server/enroll/$OPENUEM_TOKEN"
+fail_curl() {
+    case $1 in
+        60|51) die "the certificate of $server:$port is not valid for $server or not signed by the OpenUEM CA" ;;
+        7|28) die "port $port of $server is not reachable, check the firewall" ;;
+        22) die "the token was refused: it expired or was already used, or the server cannot sign the certificate now" ;;
+        *) die "$server:$port is not reachable (curl exit code $1)" ;;
+    esac
+}
+
+# SHA-256 of the DER of a certificate, PEM or DER, without openssl
+cert_sha256() {
+    if grep -q -- '-----BEGIN' "$1"; then
+        sed '/-----/d' "$1" | tr -d '\r\n' | base64 -d | sha256sum | cut -d' ' -f1
     else
-        curl -fsS -o "$1" "https://$server/enroll/$OPENUEM_TOKEN"
+        sha256sum "$1" | cut -d' ' -f1
     fi
+}
+
+fetch_bundle() {
+    rc=0
+    # Not trusted yet, so no token is sent here: the thumbprint of the command decides
+    curl -fsS --insecure -o "$tmp/ca.cer" "https://$server:$port/ca.cer" || rc=$?
+    [ "$rc" -eq 0 ] || fail_curl "$rc"
+    [ "$(cert_sha256 "$tmp/ca.cer")" = "$ca_sha256" ] || die "the CA of $server:$port does not match the install command"
+    curl -fsS --cacert "$tmp/ca.cer" -o "$1" "https://$server:$port/$OPENUEM_TOKEN" || rc=$?
+    [ "$rc" -eq 0 ] || fail_curl "$rc"
 }
 
 install_agent() {
@@ -108,30 +128,25 @@ open_firewall() {
 }
 
 main() {
-    server='' pin='' rustdesk=''
+    server='' port='' ca_sha256='' rustdesk=''
     while [ $# -gt 0 ]; do
         case $1 in
             --server) server=${2:-}; shift 2 ;;
-            --pin) pin=${2:-}; shift 2 ;;
+            --port) port=${2:-}; shift 2 ;;
+            --ca-sha256) ca_sha256=$(printf '%s' "${2:-}" | tr 'A-F' 'a-f'); shift 2 ;;
             --rustdesk) rustdesk=1; shift ;;
             *) die "unknown option $1" ;;
         esac
     done
     [ "$(id -u)" -eq 0 ] || die "run as root"
     [ -n "$server" ] || die "--server is required"
+    [ -n "$port" ] || die "--port is required"
+    [ -n "$ca_sha256" ] || die "--ca-sha256 is required"
     [ -n "${OPENUEM_TOKEN:-}" ] || die "OPENUEM_TOKEN is not set"
 
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
-    rc=0
-    fetch_bundle "$tmp/bundle.tgz" || rc=$?
-    case $rc in
-        0) ;;
-        # The pin is taken when the commands are shown: a restart of Traefik or a new Let's Encrypt certificate changes it
-        90) die "the certificate of $server changed since the commands were shown: create new install commands for this computer" ;;
-        22) die "the token was refused: it expired or was already used, or the server cannot sign the certificate now" ;;
-        *) die "$server is not reachable (curl exit code $rc)" ;;
-    esac
+    fetch_bundle "$tmp/bundle.tgz"
     mkdir "$tmp/bundle"
     tar -xzf "$tmp/bundle.tgz" -C "$tmp/bundle"
     version=$(cat "$tmp/bundle/version")

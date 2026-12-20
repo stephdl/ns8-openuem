@@ -49,8 +49,8 @@ Later calls send only the fields to change. A request without `host` keeps the s
 
 Let's Encrypt needs a valid public domain name for `host`, pointing to the node. Set
 `lets_encrypt` to `true` only then, or the certificate request fails. Without it, Traefik
-serves a self-signed certificate. The enrollment commands then pin it, see
-[Enroll agents](#enroll-agents).
+serves a self-signed certificate. The enrollment does not depend on it: it has its own port and
+certificate, see [Enroll agents](#enroll-agents).
 
 The admin password is the password of the local `openuem` account of the console. It needs 12
 to 64 characters, with an uppercase letter, a lowercase letter, a digit and one of
@@ -78,6 +78,20 @@ the first agent, a change creates every certificate again.
 
 The NATS port must be outside the NS8 port allocator range, 20000 to 45000, and not used by
 another module or process on the node. The module opens it in the firewall.
+
+### Firewall
+
+The computers reach two TCP ports of the node: the NATS port and the enrollment port. The
+module opens both in the firewall. The enrollment port is chosen by the module, from 4434, and
+is not shown in Settings. Read it in the environment of the instance, or in the `--port` of an
+install command:
+
+```sh
+runagent -m openuem1 env | grep ENROLL_PORT
+```
+
+A network that lets only port 443 out blocks the enrollment. Open the enrollment port toward
+the node.
 
 ### Single sign-on
 
@@ -122,12 +136,13 @@ sequenceDiagram
     participant Admin
     participant UI as Agents page
     participant PC as Computer
-    participant E as /enroll on NS8
+    participant E as enrollment port on NS8
     participant N as NATS
     Admin->>UI: Add computer
     UI-->>Admin: commands with a single use token
     Admin->>PC: run the command
-    PC->>E: GET /enroll/token
+    PC->>E: GET /ca.cer, check its thumbprint
+    PC->>E: GET /token, trusting the OpenUEM CA only
     E->>E: spend the token, sign a certificate for this computer
     E-->>PC: certificates, NATS address, agent version
     PC->>PC: install openuem-agent
@@ -148,12 +163,34 @@ port 2022, and opens both ports in firewalld or ufw.
 Run the command in PowerShell as administrator. The script downloads the agent installer and
 runs it with the certificates and the same ports.
 
-### Self-signed certificate
+### Enrollment port and certificate
 
-Without Let's Encrypt, the command pins the certificate Traefik serves for the host. The
-script then trusts that certificate only. A restart of Traefik or a new certificate changes it:
-the script fails with "the certificate of host changed since the commands were shown". Create
-new commands with **New install commands** in the menu of the computer.
+The enrollment does not go through Traefik. The computers reach it with TLS on the enrollment
+port, see [Firewall](#firewall). Its certificate is signed by the OpenUEM CA for the host. The
+module issues it again when the host changes and after a restore or a clone. The certificate
+lasts 825 days. A daily check renews it when fewer than 60 days are left, then restarts the
+enrollment service. Each start of the service runs the same check. To renew it at once, run:
+
+```sh
+runagent -m openuem1 systemctl --user restart openuem-enroll
+```
+
+The command carries the SHA-256 thumbprint of the OpenUEM CA. The script downloads the CA from
+the enrollment port, checks the thumbprint, then trusts that CA only. Let's Encrypt, a restart
+or a reinstall of Traefik change nothing: the commands keep working until the token expires.
+
+The script stops before it installs anything when:
+
+- the CA does not match the command: "the CA of host:port does not match the install command".
+  The command was made by another instance, or the certificates were created again;
+- the server certificate is not valid for the host or not signed by the CA: "the certificate of
+  host:port is not valid for host or not signed by the OpenUEM CA". The host name of the command
+  leads to another server;
+- the port does not answer: "port N of host is not reachable, check the firewall".
+
+Commands shown before the update that moved the enrollment to its own port no longer work: they
+get "the token was refused". Create new commands with **New install commands** in the menu of
+the computer.
 
 ### Manage the computers
 
@@ -193,31 +230,56 @@ the backup fails.
 
 The list of computers is in the backup, with the serial of each certificate. The enrollment
 tokens are not in the backup and are not cloned. A restored or cloned instance never accepts a
-token of the source: create new commands for the computers still waiting for install.
+token of the source: create new commands for the computers still waiting for install. The
+enrollment port is chosen again on the target node and may change, which breaks nothing since
+the old commands are void anyway.
+
+A restore or a clone is a full copy: same host, same certificates, same database. The copy
+lists the computers of the source, and its database holds the same agents.
 
 ### Restore
 
-A restore brings back the certificates and the database. The agents reconnect once the host
-name leads to the new node and the NATS port is open there. The NATS port stays the same.
+Use a restore after a failure, with the same host. A restore brings back the certificates and
+the database. The agents reconnect once the host name leads to the new node and the NATS port
+is open there. The NATS port stays the same.
 
 If another instance of the same node holds that NATS port, the restored instance does not
 start. Remove the other instance, then save the Settings of the restored one.
 
 ### Clone
 
-A clone is a full copy: same host, same certificates, same database.
-
-On another node it starts at once, but without a route while the source owns the host. The
-Settings page shows that the host is used by another instance. Remove the source, or pick a
-new host and save. A new host means new certificates: the agents stay with the source.
+Use a clone to move the instance to another node, with the same host. The clone starts at once
+on the target node. Remove the source and lead the host name to the target node: the agents
+follow, since the certificates and the NATS port are the same. Create the install commands
+again on the clone, for the computers still waiting for install.
 
 On the same node, the source holds the NATS port and the clone stays stopped. Remove the
 source, then save the Settings of the clone to start it.
+
+### A copy with another host
+
+The host, the organization, the NATS port and the domain of the computers are locked while the
+database of the copy holds enrolled agents. The agents of the source count, so a restored or
+cloned instance refuses a new host with the same error as the source.
+
+The lock does not apply to a clone on the same node while the source still runs: the clone has
+no route and the host leads to the source. Save the Settings of that clone with a new host and
+a NATS port that is free. On another node, and after a restore, the lock applies. Removing or
+revoking a computer does not unlock it: those actions change the list of computers of NS8 and
+the revocation list, not the agents in the database. No action of the module empties that
+table. To run a separate instance with another host, install a new instance instead.
+
+A new host, or any other locked field, creates a new CA on the copy, and new certificates. The
+agents of the source do not trust that CA and stay with the source. A computer enrolled on the
+copy before the change must be enrolled again with new install commands.
 
 ## Update
 
 An update restarts every container and applies the settings again, in case the console
 changed its database schema.
+
+The first update with the enrollment port chooses it, opens it in the firewall and starts the
+enrollment server on it, with no new save of the Settings. Enrolled agents keep working.
 
 ## Uninstall
 
@@ -225,7 +287,7 @@ changed its database schema.
 remove-module --no-preserve openuem1
 ```
 
-The module closes the NATS and RustDesk ports and releases the user domain. The agents stay installed on the
+The module closes the NATS, enrollment and RustDesk ports and releases the user domain. The agents stay installed on the
 computers and try to reconnect. Remove them from the computers by hand.
 
 ## Troubleshooting
@@ -256,11 +318,16 @@ Read the logs of the instance:
 journalctl _UID=$(id -u openuem1) --since -1h | grep -iE "error|cert"
 ```
 
-Check the enrollment endpoint. A fake token must get 404:
+Check the enrollment port from a computer. Download the CA, then send a fake token with that
+CA as the only trust. It must get 404:
 
 ```sh
-curl -sk -o /dev/null -w "%{http_code}\n" https://<host>/enroll/AAAAAAAAAAAAAAAAAAAAAAAA
+curl -sk -o ca.cer https://<host>:<port>/ca.cer
+curl -s --cacert ca.cer -o /dev/null -w "%{http_code}\n" https://<host>:<port>/AAAAAAAAAAAAAAAAAAAAAAAA
 ```
+
+`000` with a certificate error means the host name does not match the certificate. A timeout
+means the port is closed between the computer and the node.
 
 Check that the console reaches the SFTP port of an agent:
 

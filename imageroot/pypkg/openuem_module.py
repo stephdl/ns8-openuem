@@ -30,6 +30,10 @@ DEX_DIR = "dex"
 DB_CONTAINER = "postgres-app"
 DB_NAME = DB_USER = "openuem"
 DEFAULT_NATS_PORT = 4433
+# Public TLS port of the enrollment server, allocated like the NATS port
+DEFAULT_ENROLL_PORT = 4434
+# Not backed up: a restore or a clone issues the enrollment certificate again
+ENROLL_DIR = "enroll"
 ALLOCATOR_RANGE = (20000, 45000)
 # hbbs listens on P-1, P, P+2 TCP and P UDP, hbbr on P+1 and P+3. The block stays below the allocator range.
 RUSTDESK_DIR = "rustdesk"
@@ -223,7 +227,7 @@ def port_listening(port):
 
 
 def ports_taken(rdb, module_id, node_id):
-    """Return {port: module} for the NATS ports and the RustDesk blocks of the other OpenUEM modules on this node.
+    """Return {port: module} for the NATS and enrollment ports and the RustDesk blocks of the other OpenUEM modules on this node.
 
     A stopped module listens on nothing but takes its ports back when it starts.
     """
@@ -232,12 +236,13 @@ def ports_taken(rdb, module_id, node_id):
         other = key.split("/")[1]
         if other == module_id:
             continue
-        env_node, env_port, enabled, rustdesk_port = rdb.hmget(
-            key, "NODE_ID", "NATS_PORT", "RUSTDESK_ENABLED", "RUSTDESK_PORT")
+        env_node, env_port, enroll_port, enabled, rustdesk_port = rdb.hmget(
+            key, "NODE_ID", "NATS_PORT", "ENROLL_PORT", "RUSTDESK_ENABLED", "RUSTDESK_PORT")
         if env_node != str(node_id):
             continue
-        if env_port and env_port.isdigit():
-            taken[int(env_port)] = other
+        for value in (env_port, enroll_port):
+            if value and value.isdigit():
+                taken[int(value)] = other
         if enabled == "1" and rustdesk_port and rustdesk_port.isdigit():
             taken.update(dict.fromkeys(rustdesk_ports(int(rustdesk_port)), other))
     return taken
@@ -253,6 +258,43 @@ def free_port(rdb, start=DEFAULT_NATS_PORT):
     while port in taken or port_listening(port):
         port += 1
     return port
+
+
+def free_enroll_port(rdb, nats_port, rustdesk_port=None):
+    """The first free enrollment port: not used by another OpenUEM module, a process, our NATS port
+    or our RustDesk block. rustdesk_port is the base port of our block, None when RustDesk is off.
+    """
+    taken = set(ports_taken(rdb, os.environ["MODULE_ID"], os.environ["NODE_ID"]))
+    taken.add(int(nats_port))
+    if rustdesk_port:
+        taken.update(rustdesk_ports(int(rustdesk_port)))
+    port = DEFAULT_ENROLL_PORT
+    while port in taken or port_listening(port):
+        port += 1
+    import agent
+    agent.assert_exp(port < ALLOCATOR_RANGE[0], "no free enrollment port below 20000")
+    return port
+
+
+def enroll_port_valid(env):
+    """False when ENROLL_PORT of env is missing or collides with our own NATS port or RustDesk block."""
+    port = env.get("ENROLL_PORT", "")
+    if not port.isdigit():
+        return False
+    if port == env.get("NATS_PORT"):
+        return False
+    if env.get("RUSTDESK_ENABLED") == "1" and env.get("RUSTDESK_PORT", "").isdigit():
+        return int(port) not in rustdesk_ports(int(env["RUSTDESK_PORT"]))
+    return True
+
+
+def public_ports(env):
+    """The ports the computers reach from outside: NATS, enrollment and the RustDesk block."""
+    ports = [f"{env['NATS_PORT']}/tcp", f"{env['ENROLL_PORT']}/tcp"]
+    if env.get("RUSTDESK_ENABLED") == "1":
+        rustdesk_port = int(env["RUSTDESK_PORT"])
+        ports += [f"{p}/tcp" for p in rustdesk_ports(rustdesk_port)] + [f"{rustdesk_port}/udp"]
+    return ports
 
 
 def rustdesk_ports(port):
@@ -274,10 +316,13 @@ def bound_ports():
 def free_rustdesk_ports(rdb, nats_port, ports, own_port=None):
     """The base ports of the list whose block is free: not used by this module, another OpenUEM module
     or a process. own_port is the base port of our running RustDesk server: its ports are not busy.
+    Our own enrollment port is not busy either: configure-module moves it out of the block.
     """
     taken = set(ports_taken(rdb, os.environ["MODULE_ID"], os.environ["NODE_ID"]))
     taken.add(int(nats_port))
     tcp, udp = bound_ports()
+    if os.environ.get("ENROLL_PORT", "").isdigit():
+        tcp.discard(int(os.environ["ENROLL_PORT"]))
     if own_port:
         tcp -= set(rustdesk_ports(own_port))
         udp.discard(own_port)
@@ -406,7 +451,82 @@ def write_dex_tls(host):
     return True
 
 
-# Non-secret settings that restore and clone copy from the source environment
+def ca_thumbprint():
+    """SHA-256 hex of the DER of the OpenUEM CA. The install commands carry it."""
+    import hashlib
+    import ssl
+    with open(os.path.join(CERTS_DIR, "ca", "ca.cer")) as f:
+        return hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
+
+
+def write_enroll_tls(host):
+    """Certificate of the enrollment server for the host name, signed by the OpenUEM CA.
+
+    The install commands trust this CA only, so they do not depend on Traefik or Let's Encrypt.
+    Return True when a new certificate was written.
+    """
+    from cryptography import x509
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+
+    with open(os.path.join(CERTS_DIR, "ca", "ca.cer"), "rb") as f:
+        ca_cert = x509.load_pem_x509_certificate(f.read())
+    with open(os.path.join(CERTS_DIR, "ca", "ca.key"), "rb") as f:
+        ca_key = serialization.load_pem_private_key(f.read(), password=None)
+    # The key id of the CA as written in its certificate. Go 1.25 and later fill it with a truncated
+    # SHA-256, not the SHA-1 of RFC 5280: an AKI computed here would not match, and OpenSSL then
+    # cannot find the issuer (error 20)
+    try:
+        ca_ski = ca_cert.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value
+        aki = x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ca_ski)
+    except x509.ExtensionNotFound:
+        aki = None
+    cer = os.path.join(ENROLL_DIR, "tls.cer")
+    key_path = os.path.join(ENROLL_DIR, "tls.key")
+    try:
+        with open(cer, "rb") as f:
+            current = x509.load_pem_x509_certificate(f.read())
+        names = current.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        left = current.not_valid_after_utc - datetime.datetime.now(datetime.timezone.utc)
+        # A new CA, after a change of the certificate fields, has another key: verify fails
+        current.verify_directly_issued_by(ca_cert)
+        with open(key_path, "rb") as f:
+            current_key = serialization.load_pem_private_key(f.read(), password=None)
+        # The key and the certificate are two writes: an interrupted one leaves a pair that does not match
+        same_key = current_key.public_key().public_numbers() == current.public_key().public_numbers()
+        # A certificate issued before this check may carry an AKI that does not match the CA
+        try:
+            current_aki = current.extensions.get_extension_for_class(x509.AuthorityKeyIdentifier).value
+        except x509.ExtensionNotFound:
+            current_aki = None
+        if names.get_values_for_type(x509.DNSName) == [host] and left.days > 60 and same_key and current_aki == aki:
+            return False
+    except (FileNotFoundError, ValueError, TypeError, InvalidSignature, x509.ExtensionNotFound):
+        pass
+    key = ec.generate_private_key(ec.SECP256R1())
+    now = datetime.datetime.now(datetime.timezone.utc)
+    builder = (x509.CertificateBuilder()
+               .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)]))
+               .issuer_name(ca_cert.subject).public_key(key.public_key())
+               .serial_number(x509.random_serial_number())
+               .not_valid_before(now - datetime.timedelta(minutes=5))
+               .not_valid_after(now + datetime.timedelta(days=825))
+               .add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), critical=False)
+               .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+               .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False))
+    if aki:
+        builder = builder.add_extension(aki, critical=False)
+    cert = builder.sign(ca_key, hashes.SHA256())
+    write_private(key_path, key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode())
+    write_private(cer, cert.public_bytes(serialization.Encoding.PEM).decode(), 0o644)
+    return True
+
+
+# Non-secret settings that restore and clone copy from the source environment.
+# ENROLL_PORT is left out: the target node allocates it again.
 RESTORED_ENV = ["TRAEFIK_HOST", "TRAEFIK_LETS_ENCRYPT", "NATS_PORT", "USER_DOMAIN", "ACCESS_GROUP", "MAIL_FROM",
                 "AGENTS_DOMAIN", "ADMIN_PASSWORD_SET", "AGENTS_COUNT", "TZ", "RUSTDESK_ENABLED", "RUSTDESK_PORT"] + list(CERT_FIELDS.values())
 

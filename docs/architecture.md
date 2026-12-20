@@ -14,7 +14,7 @@ flowchart LR
     subgraph NS8["NS8 node"]
         T["Traefik :80 :443"]
         FW["firewall<br/>service openuemN"]
-        E["openuem-enroll<br/>on the node"]
+        E["openuem-enroll<br/>on the node<br/>TLS :ENROLL_PORT"]
         subgraph Pod["rootless pod openuem"]
             CON["console :1323"]
             DEX["Dex :5556"]
@@ -25,12 +25,12 @@ flowchart LR
     end
     AG -- "TLS, client certificate" --> FW --> NATS
     AG -- "http://host/ocsp" --> T
-    AG -- "https://host/enroll/token" --> T
+    AG -- "https://host:ENROLL_PORT/token" --> FW --> E
     A -- "https://host/" --> T
     T -- "/" --> CON
     T -- "/dex" --> DEX
     T -- "/ocsp" --> OCSP
-    T -- "/enroll" --> E
+    T -- "/enroll/ca.cer" --> E
     AG -. "RustDesk" .-> FW --> RD
     A -. "wss :1443" .-> AG
     CON -. "SFTP :2022" .-> AG
@@ -43,13 +43,19 @@ They listen on 127.0.0.1 only, and Traefik routes to them:
 |---|---|---|
 | `https://<host>/` | console | HTTPS with a certificate of the OpenUEM CA, Traefik skips the check |
 | `https://<host>/dex` | Dex | only when single sign-on is on |
-| `https://<host>/enroll` | enrollment server | prefix stripped |
+| `https://<host>/enroll` | enrollment server | prefix stripped, serves `ca.cer` only |
 | `http://<host>/ocsp` | OCSP responder | plain HTTP, like every OCSP responder |
 
 NATS is the only public port of the pod when RustDesk is off. It is a setting of the module,
 4433 by default, and not taken from the NS8 allocator. The NATS port of a second instance on the
 node starts at the next free port. The port must stay outside the allocator range, 20000 to
 45000.
+
+The enrollment server, outside the pod, has its own public TCP port, ENROLL_PORT. It is chosen
+the same way, from 4434, and is not shown in Settings. configure-module moves it when it is taken
+by another OpenUEM instance, by the NATS port or by the RustDesk block: the admin never gets an
+error for it. A restore does not copy it, so the target node chooses it again. The firewall
+service of the instance opens the NATS port, the enrollment port and the RustDesk block.
 
 When RustDesk is on, the pod also publishes the RustDesk block: P-1 to P+3 in TCP and P in UDP,
 11116 by default. The NS8 allocator cannot give it: hbbs needs a UDP port with the same number as
@@ -80,6 +86,7 @@ flowchart TB
     NATS --> CON["console-app"]
     POD -.-> DEX["dex-app<br/>only with single sign-on"]
     CERTS --> ENR["openuem-enroll<br/>Python, outside the pod"]
+    TIMER["openuem-enroll-renew.timer<br/>daily"] -.-> ENR
 ```
 
 Every unit binds to `openuem.service`. Each unit waits for the one it needs: PostgreSQL must
@@ -155,9 +162,11 @@ sequenceDiagram
     participant PC as enroll.sh or enroll.ps1
     UI->>A: host name, browser public key
     A->>A: computer record, token for 24 hours
-    A->>A: pin of the Traefik certificate if self-signed
+    A->>A: thumbprint of the OpenUEM CA, enrollment port
     A-->>UI: commands, sealed for the browser
-    PC->>S: GET /enroll/token (pinned TLS)
+    PC->>S: GET /ca.cer, no trust yet, no token
+    PC->>PC: check the thumbprint
+    PC->>S: GET /token, TLS trusting the OpenUEM CA only
     S->>S: spend the token
     S->>CM: client-cert --type agent --name "OpenUEM Agent"
     CM->>CM: save the certificate in the database
@@ -203,7 +212,17 @@ case. The agent creates its UUID after the enrollment and the certificate does n
 When the certificate fields change with no agent, the CA is created again. The serials of the
 computers are then void: the module clears them and drops the pending tokens.
 
-`GET /enroll/ca.cer` is public: the admin browser needs the CA for remote assistance.
+`GET /enroll/ca.cer` is public: the admin browser needs the CA for remote assistance. The
+Traefik route serves nothing else. A token sent there, by a command made before the enrollment
+port existed, gets 404.
+
+The enrollment port has a certificate signed by the OpenUEM CA for the host, in
+`state/enroll`. `openuem-enroll.service` checks it before each start and issues a new one when
+the host changed, the CA was created again, or less than 60 days are left.
+`openuem-enroll-renew.timer` runs the same check each day and restarts `openuem-enroll.service`
+only when it wrote a new certificate. `state/enroll` is not
+in the backup: a restore or a clone issues it again. The commands carry the SHA-256 of the CA,
+so they do not depend on Traefik, its certificate or Let's Encrypt.
 
 The commands download `enroll.sh` and `enroll.ps1` from this repository, at the tag of the
 release or the commit of the build. A branch moves and is deleted after the merge.
@@ -220,7 +239,7 @@ is refused: those agents would be lost.
 
 Restore and clone keep the NATS port. When another instance of the node holds it, the module
 does not start and logs a warning. A clone on the same node is also removed from the list of
-units the core enables, so it never fights the source for the port.
+units and timers the core enables, so it never fights the source for the port.
 
 The RustDesk key pair is in the backup. A restore or a clone keeps its RustDesk block when it is
 free, else it moves to the next free block.
@@ -242,7 +261,7 @@ agents talk to the source.
 | `remove-computer` | revoke and forget a computer |
 | `restore-module` | copy the settings, load the dump, configure |
 | `clone-module` | configure, or stay stopped when the NATS port is taken |
-| `destroy-module` | close the NATS port, release the user domain |
+| `destroy-module` | close the NATS, enrollment and RustDesk ports, release the user domain |
 
 The steps of `configure-module`:
 

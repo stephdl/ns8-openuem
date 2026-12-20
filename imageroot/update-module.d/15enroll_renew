@@ -1,0 +1,24 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# The daily renewal of the enrollment certificate came after the enrollment port: enable it on
+# instances configured before. The core reloads the systemd units before the update scripts run.
+
+set -e
+exec 1>&2
+
+if ! grep -q '^TRAEFIK_HOST=' environment; then
+    # Not configured yet: configure-module enables it
+    exit 0
+fi
+
+if ! systemctl --user -q is-enabled openuem.service; then
+    # A clone kept stopped: configure-module enables it when it starts
+    exit 0
+fi
+
+systemctl --user enable --now openuem-enroll-renew.timer

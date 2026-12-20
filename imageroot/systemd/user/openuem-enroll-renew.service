@@ -1,0 +1,15 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Renews the TLS certificate of the enrollment port when fewer than 60 days are left, and restarts
+# the enrollment server only when a new certificate was written.
+
+[Unit]
+Description=Renew the OpenUEM enrollment certificate
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/runagent openuem-enroll-cert --restart
+SyslogIdentifier=%u

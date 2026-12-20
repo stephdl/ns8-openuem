@@ -9,11 +9,13 @@ and backup, restore and clone with the NS8 tools.
 ```mermaid
 flowchart LR
     C["Computers<br/>openuem-agent"] -- "NATS TLS :4433<br/>client certificate" --> N
-    C -- "http://host/ocsp<br/>https://host/enroll" --> T
+    C -- "enrollment TLS :4434" --> E
+    C -- "http://host/ocsp" --> T
     A[Admin browser] -- "https://host/" --> T["Traefik :443"]
     A -. "wss://computer:1443<br/>remote assistance" .-> C
     subgraph NS8["NS8 node"]
         T --> P
+        E[Enrollment server]
         subgraph P["rootless pod"]
             CON[Console] --- DB[(PostgreSQL)]
             N[NATS] --- W[Workers]
@@ -22,7 +24,9 @@ flowchart LR
 ```
 
 The admin console goes through Traefik. Agents connect straight to NATS on a public TCP port,
-4433 by default, with a client certificate. Remote assistance with VNC goes from the admin
+4433 by default, with a client certificate. The install commands enroll a computer on a second
+public TCP port, 4434 by default, with TLS signed by the OpenUEM CA: they do not depend on
+Traefik or Let's Encrypt. Remote assistance with VNC goes from the admin
 browser straight to the computer, never through NS8. Remote assistance with RustDesk goes
 through the RustDesk server the module can run, on fixed ports below 20000.
 
