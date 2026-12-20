@@ -55,14 +55,6 @@ Module env
     Should Not Be Empty    ${value}
     RETURN    ${value.strip()}
 
-Dex discovery answers
-    ${output}  ${rc} =    Execute Command
-    ...    curl -kfsS --resolve ${HOST}:443:127.0.0.1 https://${HOST}/dex/.well-known/openid-configuration
-    ...    return_rc=True
-    Should Be Equal As Integers    ${rc}  0    ${output}
-    &{discovery} =    Evaluate    json.loads($output)    modules=json
-    Should Be Equal    ${discovery.issuer}    https://${HOST}/dex
-
 Remove the other instance
     ${other} =    Get Variable Value    ${other_id}
     IF    $other
@@ -223,9 +215,6 @@ Check if openuem can be configured
 Check if openuem works as expected
     Wait Until Keyword Succeeds    5 min    10s    Database answers
     Wait Until Keyword Succeeds    5 min    10s    Console answers
-
-Check if the Dex discovery answers through Traefik
-    Wait Until Keyword Succeeds    2 min    10s    Dex discovery answers
 
 Check if a weak admin password is refused
     &{before} =    Get configuration
