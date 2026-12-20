@@ -234,24 +234,44 @@ token of the source: create new commands for the computers still waiting for ins
 enrollment port is chosen again on the target node and may change, which breaks nothing since
 the old commands are void anyway.
 
+A restore or a clone is a full copy: same host, same certificates, same database. The copy
+lists the computers of the source, and its database holds the same agents.
+
 ### Restore
 
-A restore brings back the certificates and the database. The agents reconnect once the host
-name leads to the new node and the NATS port is open there. The NATS port stays the same.
+Use a restore after a failure, with the same host. A restore brings back the certificates and
+the database. The agents reconnect once the host name leads to the new node and the NATS port
+is open there. The NATS port stays the same.
 
 If another instance of the same node holds that NATS port, the restored instance does not
 start. Remove the other instance, then save the Settings of the restored one.
 
 ### Clone
 
-A clone is a full copy: same host, same certificates, same database.
-
-On another node it starts at once, but without a route while the source owns the host. The
-Settings page shows that the host is used by another instance. Remove the source, or pick a
-new host and save. A new host means new certificates: the agents stay with the source.
+Use a clone to move the instance to another node, with the same host. The clone starts at once
+on the target node. Remove the source and lead the host name to the target node: the agents
+follow, since the certificates and the NATS port are the same. Create the install commands
+again on the clone, for the computers still waiting for install.
 
 On the same node, the source holds the NATS port and the clone stays stopped. Remove the
 source, then save the Settings of the clone to start it.
+
+### A copy with another host
+
+The host, the organization, the NATS port and the domain of the computers are locked while the
+database of the copy holds enrolled agents. The agents of the source count, so a restored or
+cloned instance refuses a new host with the same error as the source.
+
+The lock does not apply to a clone on the same node while the source still runs: the clone has
+no route and the host leads to the source. Save the Settings of that clone with a new host and
+a NATS port that is free. On another node, and after a restore, the lock applies. Removing or
+revoking a computer does not unlock it: those actions change the list of computers of NS8 and
+the revocation list, not the agents in the database. No action of the module empties that
+table. To run a separate instance with another host, install a new instance instead.
+
+A new host, or any other locked field, creates a new CA on the copy, and new certificates. The
+agents of the source do not trust that CA and stay with the source. A computer enrolled on the
+copy before the change must be enrolled again with new install commands.
 
 ## Update
 
