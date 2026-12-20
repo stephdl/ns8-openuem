@@ -93,6 +93,9 @@ runagent -m openuem1 env | grep ENROLL_PORT
 A network that lets only port 443 out blocks the enrollment. Open the enrollment port toward
 the node.
 
+The enrollment port listens on IPv4 only. A computer that reaches the node only over IPv6 cannot
+enroll.
+
 ### Single sign-on
 
 Pick an NS8 user domain and an access group in Settings. Only members of that group can sign
@@ -167,7 +170,13 @@ runs it with the certificates and the same ports.
 
 The enrollment does not go through Traefik. The computers reach it with TLS on the enrollment
 port, see [Firewall](#firewall). Its certificate is signed by the OpenUEM CA for the host. The
-module issues it again when the host changes, after a restore or a clone, and before it expires.
+module issues it again when the host changes and after a restore or a clone. The certificate
+lasts 825 days. It is renewed only when the enrollment service starts with fewer than 60 days
+left: a configure, an update, a reboot or a restart. To renew it, restart the instance, or run:
+
+```sh
+runagent -m openuem1 systemctl --user restart openuem-enroll
+```
 
 The command carries the SHA-256 thumbprint of the OpenUEM CA. The script downloads the CA from
 the enrollment port, checks the thumbprint, then trusts that CA only. Let's Encrypt, a restart
