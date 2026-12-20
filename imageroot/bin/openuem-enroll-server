@@ -11,6 +11,7 @@
 # certificate. Traefik routes https://<host>/enroll to a second, local listener that serves GET /ca.cer
 # only, for the admin browser.
 
+import errno
 import http.server
 import os
 import re
@@ -153,12 +154,22 @@ class EnrollHandler(Handler):
 
 
 class TLSServer(http.server.ThreadingHTTPServer):
-    def __init__(self, address, handler, context):
+    def __init__(self, address, handler, context, family=socket.AF_INET6):
+        self.address_family = family
         self.context = context
         self.slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         super().__init__(address, handler)
 
+    def server_bind(self):
+        if self.address_family == socket.AF_INET6:
+            # One socket for both: IPv4 clients arrive as ::ffff:a.b.c.d
+            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
     def process_request(self, request, client_address):
+        host = client_address[0]
+        if host.startswith("::ffff:"):
+            client_address = (host[len("::ffff:"):],) + tuple(client_address[1:])
         # Full: close at once rather than queue, so a flood cannot grow threads or memory
         if not self.slots.acquire(blocking=False):
             self.shutdown_request(request)
@@ -207,4 +218,13 @@ except (OSError, ssl.SSLError) as ex:
 local_port = int(os.environ["TCP_PORTS"].split(",")[3])
 local = http.server.ThreadingHTTPServer(("127.0.0.1", local_port), LocalHandler)
 threading.Thread(target=local.serve_forever, daemon=True).start()
-TLSServer(("0.0.0.0", int(os.environ["ENROLL_PORT"])), EnrollHandler, context).serve_forever()
+enroll_port = int(os.environ["ENROLL_PORT"])
+try:
+    server = TLSServer(("::", enroll_port), EnrollHandler, context)
+except OSError as ex:
+    # The node has IPv6 turned off, for example with ipv6.disable=1
+    if ex.errno not in (errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL):
+        raise
+    print(f"IPv6 is not available ({ex.strerror}), the enrollment port listens on IPv4 only", file=sys.stderr)
+    server = TLSServer(("0.0.0.0", enroll_port), EnrollHandler, context, socket.AF_INET)
+server.serve_forever()

@@ -93,9 +93,6 @@ runagent -m openuem1 env | grep ENROLL_PORT
 A network that lets only port 443 out blocks the enrollment. Open the enrollment port toward
 the node.
 
-The enrollment port listens on IPv4 only. A computer that reaches the node only over IPv6 cannot
-enroll.
-
 ### Single sign-on
 
 Pick an NS8 user domain and an access group in Settings. Only members of that group can sign
