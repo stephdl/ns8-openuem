@@ -74,6 +74,13 @@ Served certificate
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
 
+Served fingerprint
+    [Arguments]    ${port}    ${host}=${HOST}
+    Served certificate    ${port}    ${host}
+    ${fingerprint} =    Execute Command    openssl x509 -in /tmp/enroll-server.cer -noout -fingerprint -sha256
+    Should Not Be Empty    ${fingerprint}
+    RETURN    ${fingerprint}
+
 Served certificate names
     [Arguments]    ${port}    ${host}
     Served certificate    ${port}    ${host}
@@ -222,6 +229,27 @@ Check if the enrollment port is open in the firewall
     ${output} =    Execute Command    firewall-cmd --info-service=${module_id}
     Should Contain    ${output}    ${config.nats_port}/tcp
     Should Contain    ${output}    ${enroll_port}/tcp
+
+Check if the renewal timer keeps a valid enrollment certificate
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user -q is-enabled openuem-enroll-renew.timer
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user -q is-active openuem-enroll-renew.timer
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${before} =    Execute Command    runagent -m ${module_id} systemctl --user show -p MainPID -p ActiveEnterTimestamp openuem-enroll.service
+    ${cert_before} =    Served fingerprint    ${enroll_port}
+    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user start openuem-enroll-renew.service
+    ...    return_rc=True  return_stderr=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    ${result} =    Execute Command    runagent -m ${module_id} systemctl --user show -p Result --value openuem-enroll-renew.service
+    Should Be Equal    ${result}    success
+    # The certificate has more than 60 days left: no renewal, no restart
+    ${after} =    Execute Command    runagent -m ${module_id} systemctl --user show -p MainPID -p ActiveEnterTimestamp openuem-enroll.service
+    Should Be Equal    ${after}    ${before}
+    ${cert_after} =    Served fingerprint    ${enroll_port}
+    Should Be Equal    ${cert_after}    ${cert_before}
+    Execute Command    rm -f /tmp/enroll-server.cer
 
 Check if enroll.sh refuses a wrong CA or host name
     [Teardown]    Execute Command    sed -i '/# robot-enroll$/d' /etc/hosts
