@@ -6,9 +6,11 @@
 #
 
 # Issue the TLS certificate of the enrollment server when it is missing, expiring, for another host
-# or signed by an older CA. openuem-enroll.service runs it before each start.
+# or signed by an older CA. openuem-enroll.service runs it before each start. With --restart, as run by
+# openuem-enroll-renew.timer, it also restarts the server when it wrote a new certificate.
 
 import os
+import subprocess
 import sys
 import openuem_module as om
 
@@ -19,3 +21,6 @@ if not om.certs_exist():
 host = os.environ["TRAEFIK_HOST"]
 if om.write_enroll_tls(host):
     print(f"enrollment certificate issued for {host}", file=sys.stderr)
+    if "--restart" in sys.argv[1:]:
+        # The server reads the certificate only when it starts. A stopped server stays stopped.
+        subprocess.run(["systemctl", "--user", "try-restart", "openuem-enroll.service"], check=True)

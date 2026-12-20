@@ -86,6 +86,7 @@ flowchart TB
     NATS --> CON["console-app"]
     POD -.-> DEX["dex-app<br/>only with single sign-on"]
     CERTS --> ENR["openuem-enroll<br/>Python, outside the pod"]
+    TIMER["openuem-enroll-renew.timer<br/>daily"] -.-> ENR
 ```
 
 Every unit binds to `openuem.service`. Each unit waits for the one it needs: PostgreSQL must
@@ -217,7 +218,9 @@ port existed, gets 404.
 
 The enrollment port has a certificate signed by the OpenUEM CA for the host, in
 `state/enroll`. `openuem-enroll.service` checks it before each start and issues a new one when
-the host changed, the CA was created again, or less than 60 days are left. `state/enroll` is not
+the host changed, the CA was created again, or less than 60 days are left.
+`openuem-enroll-renew.timer` runs the same check each day and restarts `openuem-enroll.service`
+only when it wrote a new certificate. `state/enroll` is not
 in the backup: a restore or a clone issues it again. The commands carry the SHA-256 of the CA,
 so they do not depend on Traefik, its certificate or Let's Encrypt.
 
@@ -236,7 +239,7 @@ is refused: those agents would be lost.
 
 Restore and clone keep the NATS port. When another instance of the node holds it, the module
 does not start and logs a warning. A clone on the same node is also removed from the list of
-units the core enables, so it never fights the source for the port.
+units and timers the core enables, so it never fights the source for the port.
 
 The RustDesk key pair is in the backup. A restore or a clone keeps its RustDesk block when it is
 free, else it moves to the next free block.

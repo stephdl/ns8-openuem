@@ -168,8 +168,8 @@ runs it with the certificates and the same ports.
 The enrollment does not go through Traefik. The computers reach it with TLS on the enrollment
 port, see [Firewall](#firewall). Its certificate is signed by the OpenUEM CA for the host. The
 module issues it again when the host changes and after a restore or a clone. The certificate
-lasts 825 days. It is renewed only when the enrollment service starts with fewer than 60 days
-left: a configure, an update, a reboot or a restart. To renew it, restart the instance, or run:
+lasts 825 days. A daily check renews it when fewer than 60 days are left, then restarts the
+enrollment service. Each start of the service runs the same check. To renew it at once, run:
 
 ```sh
 runagent -m openuem1 systemctl --user restart openuem-enroll

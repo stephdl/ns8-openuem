@@ -25,15 +25,16 @@ if owner:
           f"remove {owner}, then save the settings of {os.environ['MODULE_ID']} to start it", file=sys.stderr)
     # The core enables the units of the source at the end of the clone: keep the pod out of that
     # list, or it would fight the source for the port. configure-module enables it later.
-    units = "default-target.clone-module"
-    if os.path.exists(units):
-        # One line of unit names separated by spaces, see the core transfer-state action
-        with open(units) as f:
-            # The enrollment server has the enrollment port of the source too
-            pod_units = ("openuem.service", "dex-app.service", "rustdesk-app.service", "openuem-enroll.service")
-            kept = [u for u in f.read().split() if u not in pod_units]
-        with open(units, "w") as f:
-            f.write(" ".join(kept) + "\n")
+    # The enrollment server has the enrollment port of the source too, and its timer goes with it
+    pod_units = ("openuem.service", "dex-app.service", "rustdesk-app.service", "openuem-enroll.service",
+                 "openuem-enroll-renew.timer")
+    for units in ("default-target.clone-module", "timers-target.clone-module"):
+        if os.path.exists(units):
+            # One line of unit names separated by spaces, see the core transfer-state action
+            with open(units) as f:
+                kept = [u for u in f.read().split() if u not in pod_units]
+            with open(units, "w") as f:
+                f.write(" ".join(kept) + "\n")
     sys.exit(0)
 
 om.move_rustdesk_block(data, agent.redis_connect())
