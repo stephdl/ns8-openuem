@@ -1,4 +1,4 @@
 pytest==9.1.1
-# Same versions as the NS8 core 3.26.0, the oldest one the module accepts
+# Same versions as pyreq3_11.txt and pyreq3_13.txt of the NS8 core 3.24.0, the min-core of build-images.sh
 cryptography==45.0.7; python_version < "3.13"
 cryptography==46.0.3; python_version >= "3.13"

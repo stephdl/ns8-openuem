@@ -5,9 +5,11 @@
 
 """A call that a test did not fake must fail it, even where the module catches every Exception."""
 
+import os
 import pathlib
 import socket
 import subprocess
+import urllib.request
 
 import pytest
 
@@ -36,11 +38,16 @@ def test_unknown_agent_name_not_faked(agent_stub):
     with pytest.raises(pytest.fail.Exception, match="agent call not faked"):
         swallow(lambda: agent_stub.unset_env("X"))
     with pytest.raises(pytest.fail.Exception, match="agent call not faked"):
-        swallow(lambda: agent_stub.assert_exp(False))
-    with pytest.raises(pytest.fail.Exception, match="agent call not faked"):
         swallow(lambda: agent_stub.tasks.run("module/x", "action"))
     with pytest.raises(pytest.fail.Exception, match="agent call not faked"):
         swallow(lambda: agent_stub.tasks.other())
+
+
+def test_assert_exp_exits_like_the_core(agent_stub):
+    agent_stub.assert_exp(True)
+    with pytest.raises(SystemExit) as exc:
+        swallow(lambda: agent_stub.assert_exp(False, "bad"))
+    assert exc.value.code == 2
 
 
 def test_dunder_names_stay_attribute_errors(agent_stub):
@@ -73,3 +80,14 @@ def test_network_not_faked():
         swallow(lambda: socket.socket().connect(("127.0.0.1", 9)))
     with pytest.raises(pytest.fail.Exception, match="not faked"):
         swallow(lambda: socket.getaddrinfo("example.com", 80))
+    with pytest.raises(pytest.fail.Exception, match="not faked"):
+        swallow(lambda: socket.socket().connect_ex(("127.0.0.1", 9)))
+    with pytest.raises(pytest.fail.Exception, match="not faked"):
+        swallow(lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 9)))
+
+
+def test_shell_and_http_not_faked():
+    with pytest.raises(pytest.fail.Exception, match="not faked"):
+        swallow(lambda: os.system("true"))
+    with pytest.raises(pytest.fail.Exception, match="not faked"):
+        swallow(lambda: urllib.request.urlopen("http://127.0.0.1:9/"))

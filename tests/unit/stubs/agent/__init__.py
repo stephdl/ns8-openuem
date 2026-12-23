@@ -5,6 +5,7 @@
 
 """Stand-in for the agent package of the NS8 core. A call that a test did not fake fails."""
 
+import sys
 import warnings
 
 import pytest
@@ -27,6 +28,13 @@ def __getattr__(name):
     if name.startswith("__"):
         raise AttributeError(name)
     return _not_faked
+
+
+def assert_exp(expression, message="Assertion failed"):
+    # SystemExit like the core, so an "except Exception" does not catch it
+    if not expression:
+        print(message, file=sys.stderr)
+        sys.exit(2)
 
 
 # The tests check the files, so these two work like the core ones
