@@ -174,7 +174,7 @@ def test_write_private_new_file(om, umask022):
     assert not os.path.exists("secret.env.tmp")
 
 
-def test_write_private_given_mode_ignores_the_umask(om):
+def test_write_private_given_mode_ignores_the_umask(om, umask022):
     os.umask(0o077)
     om.write_private("public.cer", "pem", 0o644)
     assert mode("public.cer") == 0o644

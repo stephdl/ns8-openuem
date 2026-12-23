@@ -9,6 +9,8 @@ import pathlib
 import socket
 import subprocess
 import sys
+import types
+import urllib.request
 
 import pytest
 
@@ -16,6 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "tests/unit/stubs"), str(ROOT / "imageroot/pypkg")]
 
 import agent  # noqa: E402
+import openuem_enroll  # noqa: E402
 import openuem_module  # noqa: E402
 
 # Variables of a configured module that the library reads
@@ -32,7 +35,11 @@ def guards(monkeypatch):
     """No real command and no real network call, whatever the fixtures of a test."""
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: pytest.fail(f"command not faked by this test: {args}"))
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: pytest.fail(f"command not faked by this test: {args}"))
+    monkeypatch.setattr(os, "system", not_faked)
+    monkeypatch.setattr(urllib.request, "urlopen", not_faked)
     monkeypatch.setattr(socket.socket, "connect", not_faked)
+    monkeypatch.setattr(socket.socket, "connect_ex", not_faked)
+    monkeypatch.setattr(socket.socket, "sendto", not_faked)
     monkeypatch.setattr(socket, "create_connection", not_faked)
     monkeypatch.setattr(socket, "getaddrinfo", not_faked)
 
@@ -118,3 +125,85 @@ def umask022():
     previous = os.umask(0o022)
     yield
     os.umask(previous)
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1_700_000_000
+
+    def time(self):
+        return self.now
+
+
+class FakeSigner:
+    """sign_certificate: the signature runs in a container of OpenUEM. hook runs while it signs."""
+
+    def __init__(self):
+        self.calls = []
+        self.next_serial = 1001
+        self.error = None
+        self.hook = None
+
+    def __call__(self, env, computer):
+        self.calls.append((env, computer["id"]))
+        if self.hook:
+            self.hook()
+        if self.error:
+            raise self.error
+        serial = self.next_serial
+        self.next_serial += 1
+        return f"CER{serial}".encode(), f"KEY{serial}".encode(), str(serial)
+
+
+class FakePsql:
+    """om.psql, for the revocations only. A serial that fails raises, like a database that is down."""
+
+    def __init__(self):
+        self.attempts = []
+        self.revoked = []
+        self.down = False
+        self.failing = set()
+        self.error = RuntimeError("database down")
+
+    def __call__(self, sql, variables=None, check=True):
+        if "INSERT INTO revocations" not in sql:
+            pytest.fail(f"SQL not faked by this test: {sql}")
+        # With check=False a failed revocation would look like a success
+        if not check:
+            pytest.fail("revocation must not hide a database error")
+        self.attempts.append(variables)
+        if self.down or variables["serial"] in self.failing:
+            raise self.error
+        self.revoked.append(variables)
+        return ""
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    fake = FakeClock()
+    monkeypatch.setattr(openuem_enroll, "time", types.SimpleNamespace(time=fake.time))
+    return fake
+
+
+@pytest.fixture
+def signer(monkeypatch):
+    fake = FakeSigner()
+    monkeypatch.setattr(openuem_enroll, "sign_certificate", fake)
+    return fake
+
+
+@pytest.fixture
+def psql(om, monkeypatch):
+    fake = FakePsql()
+    monkeypatch.setattr(om, "psql", fake)
+    return fake
+
+
+@pytest.fixture
+def oe(om, clock, signer, psql, umask022):
+    """The enrollment library in the empty state directory, with the CA files of a created console."""
+    for path, content in (("certificates/ca/ca.cer", b"CA-PEM"), ("certificates/console/sftp.cer", b"SFTP-PEM")):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(content)
+    return openuem_enroll
