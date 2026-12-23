@@ -83,3 +83,7 @@ commands on it. See [Enroll agents](docs/admin-guide.md#enroll-agents).
 The Robot Framework tests in [tests/](tests/) run in CI on a fresh NS8 node. They install the
 module, check that a configuration without host is refused, configure it, check that the
 console and the database answer, enroll and revoke a computer, then remove the module.
+
+The unit tests of the Python library are in [tests/unit/](tests/unit/). They run in containers
+and need only podman: `tests/unit/run.sh` runs them with the Python versions of the NS8 core, and
+CI runs them before it builds the images.
