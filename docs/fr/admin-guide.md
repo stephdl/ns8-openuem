@@ -294,6 +294,10 @@ nouveaux certificats. Les agents de la source ne font pas confiance à cette CA 
 la source. Un ordinateur enrôlé sur la copie avant le changement doit être enrôlé à nouveau
 avec de nouvelles commandes d'installation.
 
+Une restauration, un clonage et un déplacement désactivent Let's Encrypt, parce que le DNS peut
+encore pointer vers l'ancien nœud. Réactivez-le dans les Paramètres quand le nom d'hôte pointe
+vers le nouveau.
+
 ## Mise à jour
 
 Une mise à jour redémarre tous les conteneurs et applique à nouveau les paramètres, au cas où

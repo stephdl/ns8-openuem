@@ -536,7 +536,8 @@ def request_from_env(env):
     from agent.ldapproxy import Ldapproxy
     data = {
         "host": env.get("TRAEFIK_HOST", ""),
-        "lets_encrypt": env.get("TRAEFIK_LETS_ENCRYPT") == "True",
+        # Off in a copy: the DNS may still point to the other node
+        "lets_encrypt": False,
         "nats_port": int(env.get("NATS_PORT") or DEFAULT_NATS_PORT),
         "user_domain": env.get("USER_DOMAIN", ""),
         "access_group": env.get("ACCESS_GROUP", ""),

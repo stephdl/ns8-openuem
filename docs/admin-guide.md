@@ -275,6 +275,9 @@ A new host, or any other locked field, creates a new CA on the copy, and new cer
 agents of the source do not trust that CA and stay with the source. A computer enrolled on the
 copy before the change must be enrolled again with new install commands.
 
+A restore, a clone and a move turn Let's Encrypt off, because the DNS may still point to the
+old node. Turn it on again in Settings when the host name points to the new one.
+
 ## Update
 
 An update restarts every container and applies the settings again, in case the console

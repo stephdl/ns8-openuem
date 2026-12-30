@@ -289,6 +289,10 @@ nuevos. Los agentes del origen no confían en esa CA y se quedan con el origen. 
 registrado en la copia antes del cambio debe registrarse de nuevo con comandos de instalación
 nuevos.
 
+Una restauración, una clonación y un traslado desactivan Let's Encrypt, porque el DNS puede
+seguir apuntando al nodo antiguo. Actívelo de nuevo en Ajustes cuando el nombre de host apunte
+al nuevo.
+
 ## Actualización
 
 Una actualización reinicia todos los contenedores y vuelve a aplicar los ajustes, por si la

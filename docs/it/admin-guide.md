@@ -292,6 +292,10 @@ certificati. Gli agenti dell'origine non si fidano di quella CA e restano con l'
 computer registrato sulla copia prima della modifica deve essere registrato di nuovo con nuovi
 comandi di installazione.
 
+Un ripristino, una clonazione e uno spostamento disattivano Let's Encrypt, perché il DNS
+potrebbe puntare ancora al vecchio nodo. Riattivarlo nelle Impostazioni quando il nome host
+punta a quello nuovo.
+
 ## Aggiornamento
 
 Un aggiornamento riavvia tutti i container e applica di nuovo le impostazioni, nel caso in cui

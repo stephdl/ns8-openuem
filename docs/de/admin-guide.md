@@ -304,6 +304,10 @@ Zertifikate. Die Agenten der Quelle vertrauen dieser CA nicht und bleiben bei de
 vor der Änderung auf der Kopie registrierter Computer muss mit neuen Installationsbefehlen
 erneut registriert werden.
 
+Eine Wiederherstellung, ein Klon und eine Verschiebung deaktivieren Let's Encrypt, weil das DNS
+möglicherweise noch auf den alten Knoten zeigt. Aktivieren Sie es in den Einstellungen wieder,
+wenn der Hostname auf den neuen Knoten zeigt.
+
 ## Update
 
 Ein Update startet jeden Container neu und wendet die Einstellungen erneut an, für den Fall,
