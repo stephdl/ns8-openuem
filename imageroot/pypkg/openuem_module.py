@@ -527,7 +527,7 @@ def write_enroll_tls(host):
 
 # Non-secret settings that restore and clone copy from the source environment.
 # ENROLL_PORT is left out: the target node allocates it again.
-RESTORED_ENV = ["TRAEFIK_HOST", "TRAEFIK_LETS_ENCRYPT", "NATS_PORT", "USER_DOMAIN", "ACCESS_GROUP", "MAIL_FROM",
+RESTORED_ENV = ["TRAEFIK_HOST", "NATS_PORT", "USER_DOMAIN", "ACCESS_GROUP", "MAIL_FROM",
                 "AGENTS_DOMAIN", "ADMIN_PASSWORD_SET", "AGENTS_COUNT", "TZ", "RUSTDESK_ENABLED", "RUSTDESK_PORT"] + list(CERT_FIELDS.values())
 
 
