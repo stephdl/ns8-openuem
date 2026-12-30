@@ -392,6 +392,7 @@
       :visible="isShownRestartModuleModal"
       :node="status.node"
       @hide="isShownRestartModuleModal = false"
+      @restarted="reloadStatus"
     />
   </cv-grid>
 </template>
@@ -459,6 +460,7 @@ export default {
       Restart20,
       Devices32,
       isShownRestartModuleModal: false,
+      isRestarted: false,
       imagesTablePage: [],
       imagesTableColumns: ["name", "size", "created"],
       volumesTablePage: [],
@@ -507,9 +509,13 @@ export default {
       if (!this.status || !this.status.services) {
         return [];
       }
+      // right after a restart the services are still starting, so only failures count
       return this.status.services.filter(
         (service) =>
-          service.failed || (this.isExpected(service.name) && !service.active)
+          service.failed ||
+          (!this.isRestarted &&
+            this.isExpected(service.name) &&
+            !service.active)
       );
     },
   },
@@ -538,6 +544,10 @@ export default {
     this.listBackupRepositories();
   },
   methods: {
+    reloadStatus() {
+      this.isRestarted = true;
+      this.getStatus();
+    },
     isExpected(name) {
       if (name === "dex-app.service") {
         return this.isSsoOn;
