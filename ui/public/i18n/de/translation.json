@@ -231,8 +231,8 @@
     "certs_final_description": "Hostname, NATS-Port, Organisation, Land und Domain der Computer können sich nicht mehr ändern, sobald ein Computer registriert ist.",
     "host_locked_helper": "Im Zertifikat jedes registrierten Computers gespeichert. Er kann sich nicht ändern.",
     "host_invalid": "Geben Sie einen vollständigen Hostnamen ein, zum Beispiel openuem.example.org",
-    "rustdesk_values_title": "Die Client-Werte stehen auf der Seite Agents",
-    "rustdesk_values_description": "Der ID-Server, der Relay-Server und der Schlüssel stehen auf der Seite Agents, neben den Computern.",
-    "go_to_agents": "Zu Agents"
+    "rustdesk_values_title": "Die Client-Werte stehen auf der Seite Agenten",
+    "rustdesk_values_description": "Der ID-Server, der Relay-Server und der Schlüssel stehen auf der Seite Agenten, neben den Computern.",
+    "go_to_agents": "Zu Agenten"
   }
 }

@@ -1,5 +1,7 @@
 # ns8-openuem
 
+**English** · [Français](README.fr.md) · [Español](README.es.md) · [Italiano](README.it.md) · [Deutsch](README.de.md)
+
 [OpenUEM](https://openuem.eu) endpoint management for [NethServer 8](https://github.com/NethServer/ns8-core).
 Inventory, software deployment, updates and remote assistance for Windows and Linux computers.
 The module adds what a plain OpenUEM install lacks on NS8: one-line agent enrollment with a
@@ -87,3 +89,9 @@ console and the database answer, enroll and revoke a computer, then remove the m
 The unit tests of the Python library are in [tests/unit/](tests/unit/). They run in containers
 and need only podman: `tests/unit/run.sh` runs them with the Python versions of the NS8 core, and
 CI runs them before it builds the images.
+
+## Translations
+
+The UI is translated into English, French, Italian, German, Spanish, Portuguese and Basque, in
+`ui/public/i18n/<lang>/translation.json`. This README and the pages of `docs/` are translated
+into French, Spanish, Italian and German, in `README.<lang>.md` and `docs/<lang>/`.

@@ -1,5 +1,7 @@
 # Admin guide
 
+**English** · [Français](fr/admin-guide.md) · [Español](es/admin-guide.md) · [Italiano](it/admin-guide.md) · [Deutsch](de/admin-guide.md)
+
 This guide is for the NS8 administrator who runs the module and enrolls the computers. Remote
 assistance has its own [guide](remote-assistance.md). How the module works inside is in
 [architecture](architecture.md).
@@ -272,6 +274,9 @@ table. To run a separate instance with another host, install a new instance inst
 A new host, or any other locked field, creates a new CA on the copy, and new certificates. The
 agents of the source do not trust that CA and stay with the source. A computer enrolled on the
 copy before the change must be enrolled again with new install commands.
+
+A restore, a clone and a move turn Let's Encrypt off, because the DNS may still point to the
+old node. Turn it on again in Settings when the host name points to the new one.
 
 ## Update
 

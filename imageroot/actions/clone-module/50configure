@@ -18,6 +18,8 @@ import openuem_module as om
 data = om.request_from_env(os.environ)
 if not data["host"]:
     sys.exit(0)
+# Settings must show it off too when the copy stays stopped
+agent.set_env("TRAEFIK_LETS_ENCRYPT", "False")
 
 owner = om.port_used_by_other_module(agent.redis_connect(), data["nats_port"], os.environ["MODULE_ID"], os.environ["NODE_ID"])
 if owner:

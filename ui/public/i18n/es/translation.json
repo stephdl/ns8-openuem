@@ -231,8 +231,8 @@
     "certs_final_description": "El nombre de host, el puerto NATS, la organización, el país y el dominio de los equipos no pueden cambiar una vez inscrito un equipo.",
     "host_locked_helper": "Escrito en el certificado de cada equipo inscrito. No puede cambiar.",
     "host_invalid": "Introduzca un nombre de host completo, por ejemplo openuem.example.org",
-    "rustdesk_values_title": "Los valores del cliente están en la página Agents",
-    "rustdesk_values_description": "El servidor ID, el servidor de relé y la clave se muestran en la página Agents, junto a los equipos.",
-    "go_to_agents": "Ir a Agents"
+    "rustdesk_values_title": "Los valores del cliente están en la página Agentes",
+    "rustdesk_values_description": "El servidor ID, el servidor de relé y la clave se muestran en la página Agentes, junto a los equipos.",
+    "go_to_agents": "Ir a Agentes"
   }
 }

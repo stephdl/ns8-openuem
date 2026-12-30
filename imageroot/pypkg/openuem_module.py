@@ -527,7 +527,7 @@ def write_enroll_tls(host):
 
 # Non-secret settings that restore and clone copy from the source environment.
 # ENROLL_PORT is left out: the target node allocates it again.
-RESTORED_ENV = ["TRAEFIK_HOST", "TRAEFIK_LETS_ENCRYPT", "NATS_PORT", "USER_DOMAIN", "ACCESS_GROUP", "MAIL_FROM",
+RESTORED_ENV = ["TRAEFIK_HOST", "NATS_PORT", "USER_DOMAIN", "ACCESS_GROUP", "MAIL_FROM",
                 "AGENTS_DOMAIN", "ADMIN_PASSWORD_SET", "AGENTS_COUNT", "TZ", "RUSTDESK_ENABLED", "RUSTDESK_PORT"] + list(CERT_FIELDS.values())
 
 
@@ -536,7 +536,8 @@ def request_from_env(env):
     from agent.ldapproxy import Ldapproxy
     data = {
         "host": env.get("TRAEFIK_HOST", ""),
-        "lets_encrypt": env.get("TRAEFIK_LETS_ENCRYPT") == "True",
+        # Off in a copy: the DNS may still point to the other node
+        "lets_encrypt": False,
         "nats_port": int(env.get("NATS_PORT") or DEFAULT_NATS_PORT),
         "user_domain": env.get("USER_DOMAIN", ""),
         "access_group": env.get("ACCESS_GROUP", ""),
