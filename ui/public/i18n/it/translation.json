@@ -231,8 +231,8 @@
     "certs_final_description": "Il nome host, la porta NATS, l'organizzazione, il paese e il dominio dei computer non possono cambiare una volta registrato un computer.",
     "host_locked_helper": "Scritto nel certificato di ogni computer registrato. Non può cambiare.",
     "host_invalid": "Inserisci un nome host completo, per esempio openuem.example.org",
-    "rustdesk_values_title": "I valori del client sono nella pagina Agents",
-    "rustdesk_values_description": "Il server ID, il server relay e la chiave sono mostrati nella pagina Agents, accanto ai computer.",
-    "go_to_agents": "Vai ad Agents"
+    "rustdesk_values_title": "I valori del client sono nella pagina Agenti",
+    "rustdesk_values_description": "Il server ID, il server relay e la chiave sono mostrati nella pagina Agenti, accanto ai computer.",
+    "go_to_agents": "Vai ad Agenti"
   }
 }

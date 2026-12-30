@@ -231,8 +231,8 @@
     "certs_final_description": "Ostalari-izena, NATS ataka, erakundea, herrialdea eta ordenagailuen domeinua ezin dira aldatu ordenagailu bat izena eman ondoren.",
     "host_locked_helper": "Izena emandako ordenagailu bakoitzaren ziurtagirian idatzita dago. Ezin da aldatu.",
     "host_invalid": "Sartu ostalari-izen osoa, adibidez openuem.example.org",
-    "rustdesk_values_title": "Bezeroaren balioak Agents orrian daude",
-    "rustdesk_values_description": "ID zerbitzaria, relay zerbitzaria eta gakoa Agents orrian erakusten dira, ordenagailuen ondoan.",
-    "go_to_agents": "Joan Agents orrira"
+    "rustdesk_values_title": "Bezeroaren balioak Agenteak orrian daude",
+    "rustdesk_values_description": "ID zerbitzaria, relay zerbitzaria eta gakoa Agenteak orrian erakusten dira, ordenagailuen ondoan.",
+    "go_to_agents": "Joan Agenteak orrira"
   }
 }
