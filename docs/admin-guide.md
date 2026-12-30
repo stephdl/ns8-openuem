@@ -1,5 +1,7 @@
 # Admin guide
 
+**English** · [Français](fr/admin-guide.md) · [Español](es/admin-guide.md) · [Italiano](it/admin-guide.md) · [Deutsch](de/admin-guide.md)
+
 This guide is for the NS8 administrator who runs the module and enrolls the computers. Remote
 assistance has its own [guide](remote-assistance.md). How the module works inside is in
 [architecture](architecture.md).

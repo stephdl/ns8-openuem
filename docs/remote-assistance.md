@@ -1,5 +1,7 @@
 # Remote assistance
 
+**English** · [Français](fr/remote-assistance.md) · [Español](es/remote-assistance.md) · [Italiano](it/remote-assistance.md) · [Deutsch](de/remote-assistance.md)
+
 OpenUEM offers two ways to open the screen of a computer. RustDesk is the simplest with this
 module: no certificate to import, no DNS name per computer and no inbound port on the
 computers. VNC needs all three.
