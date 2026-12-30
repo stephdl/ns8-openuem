@@ -104,8 +104,7 @@ des NS8-Core aus, und die CI führt sie vor dem Bau der Images aus.
 
 ## Übersetzungen
 
-Die Oberfläche ist in Englisch, Französisch, Italienisch, Deutsch, Spanisch, Portugiesisch,
-brasilianischem Portugiesisch und Baskisch übersetzt, in
-`ui/public/i18n/<lang>/translation.json`. Diese README und die Seiten in `docs/` sind in
-Französisch, Spanisch, Italienisch und Deutsch übersetzt, in `README.<lang>.md` und
-`docs/<lang>/`.
+Die Oberfläche ist in Englisch, Französisch, Italienisch, Deutsch, Spanisch, Portugiesisch und
+Baskisch übersetzt, in `ui/public/i18n/<lang>/translation.json`. Diese README und die Seiten in
+`docs/` sind in Französisch, Spanisch, Italienisch und Deutsch übersetzt, in `README.<lang>.md`
+und `docs/<lang>/`.

@@ -101,7 +101,6 @@ core NS8, e la CI li esegue prima di creare le immagini.
 
 ## Traduzioni
 
-L'interfaccia è tradotta in inglese, francese, italiano, tedesco, spagnolo, portoghese,
-portoghese brasiliano e basco, in `ui/public/i18n/<lang>/translation.json`. Questo README e le
-pagine di `docs/` sono tradotti in francese, spagnolo, italiano e tedesco, in
-`README.<lang>.md` e `docs/<lang>/`.
+L'interfaccia è tradotta in inglese, francese, italiano, tedesco, spagnolo, portoghese e basco,
+in `ui/public/i18n/<lang>/translation.json`. Questo README e le pagine di `docs/` sono tradotti
+in francese, spagnolo, italiano e tedesco, in `README.<lang>.md` e `docs/<lang>/`.
